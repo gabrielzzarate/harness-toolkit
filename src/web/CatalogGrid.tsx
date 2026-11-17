@@ -1,4 +1,5 @@
 import type { CatalogItem } from '../core/catalog/types.js';
+import { StarButton } from './StarButton.js';
 
 export function CatalogGrid({ items }: { items: CatalogItem[] }) {
   if (items.length === 0) {
@@ -21,6 +22,7 @@ function CatalogCard({ item }: { item: CatalogItem }) {
       <header className="card-header">
         <h2 className="card-name">/{item.invocationName}</h2>
         <span className="badge">{item.type}</span>
+        <StarButton id={item.id} name={item.displayName} />
       </header>
       <p className={item.description ? 'card-description' : 'card-description muted'}>
         {item.description || 'No description'}

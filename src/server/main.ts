@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { serve } from '@hono/node-server';
 import open from 'open';
+import { defaultStatePath } from '../core/state/store.js';
 import { createApp } from './app.js';
 import { findFreePort } from './port.js';
 
@@ -25,11 +26,14 @@ if (args.help) {
   --port <n>   Preferred port (default ${DEFAULT_PORT}). The next free port is used if taken.
   --no-open    Don't open the browser.
 
-Reads CLAUDE_CONFIG_DIR if set, otherwise ~/.claude.`);
+Reads CLAUDE_CONFIG_DIR if set, otherwise ~/.claude.
+Stores favorites in HARNESS_TOOLKIT_STATE if set, otherwise
+$XDG_CONFIG_HOME/harness-toolkit/state.json (default ~/.config/...).`);
   process.exit(0);
 }
 
 const claudeDir = resolve(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'));
+const statePath = resolve(defaultStatePath());
 
 // main.js is built to dist/node/server/, and the SPA to dist/web/.
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +44,7 @@ const port = await findFreePort(preferred, HOST);
 
 const app = createApp({
   claudeDir,
+  statePath,
   webRoot: existsSync(join(webRoot, 'index.html')) ? webRoot : undefined,
 });
 
@@ -47,6 +52,7 @@ serve({ fetch: app.fetch, hostname: HOST, port }, () => {
   const url = `http://${HOST}:${port}`;
   console.log(`harness-toolkit running at ${url}`);
   console.log(`Scanning ${claudeDir}`);
+  console.log(`State file ${statePath}`);
   if (!args['no-open']) {
     open(url).catch(() => console.log('Could not open a browser. Visit the URL above.'));
   }

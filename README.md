@@ -26,6 +26,7 @@ From a clone, `npm start` builds on first run, then serves on `http://127.0.0.1:
 | `--port <n>` / `HARNESS_TOOLKIT_PORT` | Preferred port |
 | `--no-open` | Don't open the browser |
 | `CLAUDE_CONFIG_DIR` | Claude config dir to scan (default `~/.claude`) |
+| `HARNESS_TOOLKIT_STATE` | State file path (default `$XDG_CONFIG_HOME/harness-toolkit/state.json`, falling back to `~/.config/...`) |
 
 ## Development
 
