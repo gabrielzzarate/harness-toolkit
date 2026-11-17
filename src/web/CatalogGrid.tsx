@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import type { CatalogItem } from '../core/catalog/types.js';
 
 export function CatalogGrid({ items }: { items: CatalogItem[] }) {
@@ -8,7 +9,9 @@ export function CatalogGrid({ items }: { items: CatalogItem[] }) {
     <ul className="catalog-grid">
       {items.map((item) => (
         <li key={item.id}>
-          <CatalogCard item={item} />
+          <Link to={`/items/${encodeURIComponent(item.id)}`} className="card-link">
+            <CatalogCard item={item} />
+          </Link>
         </li>
       ))}
     </ul>
