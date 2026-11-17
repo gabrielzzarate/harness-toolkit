@@ -1,40 +1,30 @@
-import { useEffect, useState } from 'react';
-import type { CatalogResponse } from '../core/catalog/types.js';
-import { fetchCatalog } from './api.js';
-import { CatalogGrid } from './CatalogGrid.js';
+import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router';
+import { CatalogPage } from './CatalogPage.js';
 
-type Load =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; catalog: CatalogResponse };
-
+/**
+ * Routes (from the PRD):
+ *   /            Dashboard (default; until it exists, redirects to the catalog)
+ *   /catalog     Catalog grid
+ *   /items/:id   Item detail (ID is URL-encoded)
+ */
 export function App() {
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchCatalog(controller.signal)
-      .then((catalog) => setLoad({ status: 'ready', catalog }))
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setLoad({ status: 'error', message: err instanceof Error ? err.message : String(err) });
-      });
-    return () => controller.abort();
-  }, []);
-
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>harness-toolkit</h1>
-        {load.status === 'ready' && (
-          <span className="muted">{load.catalog.items.length} items</span>
-        )}
-      </header>
-      <main>
-        {load.status === 'loading' && <p className="muted">Scanning…</p>}
-        {load.status === 'error' && <p className="error">{load.message}</p>}
-        {load.status === 'ready' && <CatalogGrid items={load.catalog.items} />}
-      </main>
-    </div>
+    <BrowserRouter>
+      <div className="app">
+        <header className="app-header">
+          <h1>harness-toolkit</h1>
+          <nav className="app-nav">
+            <NavLink to="/catalog">Catalog</NavLink>
+          </nav>
+        </header>
+        <main>
+          <Routes>
+            <Route path="/" element={<Navigate to="/catalog" replace />} />
+            <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="*" element={<p className="muted">Page not found.</p>} />
+          </Routes>
+        </main>
+      </div>
+    </BrowserRouter>
   );
 }
