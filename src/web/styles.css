@@ -542,3 +542,126 @@ body {
 .markdown .task-list-item input {
   margin: 0 6px 0 0;
 }
+
+/* Favorites (#5) */
+
+/* Keep the type badge and star together on the right of a card header. */
+.card-header .badge {
+  margin-left: auto;
+}
+
+.star-button {
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  margin: -2px -4px 0 0;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.star-button:hover {
+  color: var(--accent);
+}
+
+.star-button[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.star-button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.star-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.dashboard-section-name {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.dashboard-card-name {
+  margin: 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-card-description {
+  margin: 0;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dashboard-card-trigger {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.dashboard-card-trigger code {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.dashboard-empty {
+  max-width: 480px;
+  margin: 48px auto;
+  text-align: center;
+}
+
+.dashboard-empty h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.dashboard-empty a {
+  color: var(--accent);
+}
+
+.favorites-error {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--error);
+  border-radius: var(--radius);
+  color: var(--error);
+  font-size: 0.875rem;
+}
+
+.favorites-error button {
+  font: inherit;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}

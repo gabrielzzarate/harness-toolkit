@@ -1,10 +1,11 @@
-import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router';
+import { BrowserRouter, NavLink, Route, Routes } from 'react-router';
 import { CatalogPage } from './CatalogPage.js';
 import { ItemDetailPage } from './ItemDetailPage.js';
+import { DashboardPage } from './DashboardPage.js';
 
 /**
  * Routes (from the PRD):
- *   /            Dashboard (default; until it exists, redirects to the catalog)
+ *   /            Dashboard (default)
  *   /catalog     Catalog grid
  *   /items/:id   Item detail (ID is URL-encoded)
  */
@@ -15,12 +16,15 @@ export function App() {
         <header className="app-header">
           <h1>harness-toolkit</h1>
           <nav className="app-nav">
+            <NavLink to="/" end>
+              Dashboard
+            </NavLink>
             <NavLink to="/catalog">Catalog</NavLink>
           </nav>
         </header>
         <main>
           <Routes>
-            <Route path="/" element={<Navigate to="/catalog" replace />} />
+            <Route path="/" element={<DashboardPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/items/:id" element={<ItemDetailPage />} />
             <Route path="*" element={<p className="muted">Page not found.</p>} />
