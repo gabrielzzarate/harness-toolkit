@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router';
 import { CatalogPage } from './CatalogPage.js';
+import { ItemDetailPage } from './ItemDetailPage.js';
 
 /**
  * Routes (from the PRD):
@@ -21,6 +22,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/catalog" replace />} />
             <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/items/:id" element={<ItemDetailPage />} />
             <Route path="*" element={<p className="muted">Page not found.</p>} />
           </Routes>
         </main>

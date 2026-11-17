@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem } from '../core/catalog/types.js';
 import { CatalogFilters, filterCatalog, useCatalogFilters } from './CatalogFilters.js';
@@ -32,7 +33,12 @@ function CatalogCard({ item }: { item: CatalogItem }) {
   return (
     <article className="card">
       <header className="card-header">
-        <h2 className="card-name">{triggerSyntax(item) ?? item.displayName}</h2>
+        <h2 className="card-name">
+          {/* Stretched link: covers the whole card, so buttons in the card stay outside it. */}
+          <Link to={`/items/${encodeURIComponent(item.id)}`} className="card-link">
+            {triggerSyntax(item) ?? item.displayName}
+          </Link>
+        </h2>
         <span className="badge">{item.type}</span>
       </header>
       {item.displayName !== item.invocationName && (
