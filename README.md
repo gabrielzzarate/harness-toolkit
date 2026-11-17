@@ -2,7 +2,7 @@
 
 A local command-center companion app for Claude Code. It catalogs the skills, slash commands, agents, and workflows available to you, and lets you pin favorites into a dashboard you use while you work.
 
-> Status: planning. See the PRD issue for the full design.
+> Status: early. It currently lists your user-level skills. See the PRD (issue #1) for the full design.
 
 ## At a glance
 
@@ -12,3 +12,29 @@ A local command-center companion app for Claude Code. It catalogs the skills, sl
 - **Search**: a catalog grid with filters, plus a ⌘K palette.
 - **Usage stats**: read from `~/.claude/history.jsonl`. They stay on your machine.
 - **State**: `~/.config/harness-toolkit/state.json`.
+
+## Running it
+
+```sh
+npx github:gabrielzzarate/harness-toolkit
+```
+
+From a clone, `npm start` builds on first run, then serves on `http://127.0.0.1:4317` (or the next free port) and opens your browser.
+
+| Flag / env | Effect |
+| --- | --- |
+| `--port <n>` / `HARNESS_TOOLKIT_PORT` | Preferred port |
+| `--no-open` | Don't open the browser |
+| `CLAUDE_CONFIG_DIR` | Claude config dir to scan (default `~/.claude`) |
+
+## Development
+
+```sh
+npm install
+npm run dev        # API on :4318 (tsx watch) + Vite dev server with /api proxied
+npm test           # Vitest
+npm run typecheck
+npm run build      # dist/web (SPA) + dist/node (server)
+```
+
+Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, and `src/web` is the React SPA. Test fixtures live in `test/fixtures`.
