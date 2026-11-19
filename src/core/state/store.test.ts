@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addFavorite, emptyState } from './operations.js';
+import { addFavorite, createWorkflow, emptyState } from './operations.js';
 import { createStateStore, defaultStatePath, loadState, saveState, StateVersionError } from './store.js';
 import type { ItemSnapshot } from './types.js';
 
@@ -105,6 +105,77 @@ describe('loadState and saveState', () => {
     const state = await loadState(path);
     expect(state).toEqual({ version: 1, sections, favorites });
     expect(await readdir(tmp)).toEqual(['state.json']);
+  });
+
+  it('round-trips personal workflows and reads files without them as having none', async () => {
+    const path = join(tmp, 'state.json');
+    await writeFile(path, JSON.stringify({ version: 1, sections: [], favorites: {} }));
+    expect((await loadState(path)).workflows).toBeUndefined();
+
+    const state = createWorkflow(
+      emptyState(),
+      { title: 'Plan', steps: [{ use: '/grill-me', notes: 'First.' }, { use: '@agent-reviewer' }], body: 'When.' },
+      { now: NOW },
+    );
+    await saveState(path, state);
+    expect(await loadState(path)).toEqual(state);
+    expect(JSON.parse(await readFile(path, 'utf8')).workflows.plan).toEqual({
+      title: 'Plan',
+      description: '',
+      steps: [{ use: '/grill-me', notes: 'First.' }, { use: '@agent-reviewer' }],
+      body: 'When.',
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+    });
+  });
+
+  it('keeps usable hand-edited workflows and drops malformed ones, with a warning', async () => {
+    const path = join(tmp, 'state.json');
+    const favorites = { 'skill:user/a': { addedAt: NOW.toISOString(), snapshot: snapshot('a') } };
+    const sections = [{ id: 'default', name: 'Favorites', itemIds: ['skill:user/a'] }];
+    const workflows = {
+      // Missing description, body, and timestamps; one malformed step.
+      'hand-made': { title: ' Hand made ', steps: [{ use: '/a' }, { notes: 'no use' }, { use: '/b', notes: ' n ' }] },
+      'no-title': { title: '', steps: [{ use: '/a' }] },
+      'no-steps': { title: 'Nothing', steps: [{ use: ' ' }] },
+      'Bad Name': { title: 'Bad', steps: [{ use: '/a' }] },
+      'not-an-object': 'nope',
+    };
+    await writeFile(path, JSON.stringify({ version: 1, sections, favorites, workflows }));
+    const warnings: string[] = [];
+
+    const state = await loadState(path, { onWarning: (message) => warnings.push(message) });
+
+    expect(state).toEqual({
+      version: 1,
+      sections,
+      favorites,
+      workflows: {
+        'hand-made': {
+          title: 'Hand made',
+          description: '',
+          steps: [{ use: '/a' }, { use: '/b', notes: 'n' }],
+          body: '',
+          createdAt: '',
+          updatedAt: '',
+        },
+      },
+    });
+    expect(warnings).toEqual(
+      ['no-title', 'no-steps', 'Bad Name', 'not-an-object'].map(
+        (name) => `${path}: personal workflow "${name}" is malformed; ignored.`,
+      ),
+    );
+    // Not treated as a corrupt file.
+    expect(await readdir(tmp)).toEqual(['state.json']);
+  });
+
+  it('ignores a "workflows" field that is not an object', async () => {
+    const path = join(tmp, 'state.json');
+    await writeFile(path, JSON.stringify({ version: 1, sections: [], favorites: {}, workflows: [1, 2] }));
+    const warnings: string[] = [];
+    expect(await loadState(path, { onWarning: (message) => warnings.push(message) })).toEqual(emptyState());
+    expect(warnings).toEqual([`${path}: "workflows" is not an object; ignored.`]);
   });
 
   it('refuses a file from a newer version and leaves it untouched', async () => {

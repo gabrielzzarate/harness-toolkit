@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { emptyState } from './operations.js';
-import { STATE_VERSION, type State } from './types.js';
+import { emptyState, isWorkflowName, normalizeWorkflow } from './operations.js';
+import { STATE_VERSION, type PersonalWorkflow, type State } from './types.js';
 
 /**
  * Where the state file lives:
@@ -70,7 +70,7 @@ export async function loadState(path: string, options: LoadOptions = {}): Promis
 
   const state = migrate(raw);
   if (!state) return recoverFromCorrupt(path, 'unrecognized structure', options);
-  return state;
+  return withValidWorkflows(state, path, options);
 }
 
 /**
@@ -164,6 +164,54 @@ function withValidTeamMarketplace(state: State): State {
   }
   const { teamMarketplace: _dropped, ...rest } = state;
   return rest;
+}
+
+/**
+ * Keeps each hand-edited personal workflow that still makes sense, normalized
+ * the way the operations store it (a missing description or body is empty;
+ * malformed steps are skipped). One that doesn't (no title, no usable steps,
+ * a name that isn't a slug) is dropped with a warning rather than discarding
+ * the whole file as corrupt; it's gone from the file on the next save.
+ */
+function withValidWorkflows(state: State, path: string, { onWarning }: LoadOptions): State {
+  const raw: unknown = state.workflows;
+  if (raw === undefined) return state;
+  if (!isRecord(raw)) {
+    onWarning?.(`${path}: "workflows" is not an object; ignored.`);
+    const { workflows: _dropped, ...rest } = state;
+    return rest;
+  }
+
+  const workflows: Record<string, PersonalWorkflow> = {};
+  for (const [name, entry] of Object.entries(raw)) {
+    const workflow = isWorkflowName(name) ? validWorkflow(entry) : undefined;
+    if (workflow) workflows[name] = workflow;
+    else onWarning?.(`${path}: personal workflow "${name}" is malformed; ignored.`);
+  }
+  return { ...state, workflows };
+}
+
+function validWorkflow(entry: unknown): PersonalWorkflow | undefined {
+  if (!isRecord(entry) || !Array.isArray(entry.steps)) return undefined;
+  const steps = entry.steps.filter(
+    (step: unknown) =>
+      isRecord(step) &&
+      typeof step.use === 'string' &&
+      step.use.trim() !== '' &&
+      (step.notes === undefined || typeof step.notes === 'string'),
+  );
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  try {
+    const workflow = normalizeWorkflow({
+      title: text(entry.title),
+      description: text(entry.description),
+      body: text(entry.body),
+      steps: steps as PersonalWorkflow['steps'],
+    });
+    return { ...workflow, createdAt: text(entry.createdAt), updatedAt: text(entry.updatedAt) };
+  } catch {
+    return undefined;
+  }
 }
 
 function isState(raw: Record<string, unknown>): raw is Record<string, unknown> & State {

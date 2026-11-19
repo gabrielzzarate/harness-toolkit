@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { compareItems, type CatalogScan } from '../catalog/scanner.js';
 import type { MarketplaceRead } from '../marketplace/types.js';
+import type { PersonalWorkflow } from '../state/types.js';
 import { parseWorkflow, workflowName } from './parser.js';
 import { workflowItems, type WorkflowSource } from './resolve.js';
 
@@ -74,6 +75,32 @@ export async function readTeamWorkflows(read: MarketplaceRead | undefined): Prom
   if (read?.status !== 'ok') return NONE;
   const { dir, name } = read.marketplace;
   return readWorkflowsDir(join(dir, 'workflows'), { scope: 'team', marketplace: name });
+}
+
+/**
+ * Personal workflows (#15) from the state file, ready to join the catalog as
+ * `workflow:personal/<name>`. Their source path is the state file itself.
+ * Stored workflows were validated when saved, so they carry no warnings.
+ */
+export function personalWorkflowSources(
+  workflows: Readonly<Record<string, PersonalWorkflow>> | undefined,
+  statePath: string,
+): WorkflowSource[] {
+  return Object.entries(workflows ?? {}).map(([name, { title, description, steps, body }]) => ({
+    scope: 'personal',
+    name,
+    workflow: { title, description, steps, body },
+    sourcePath: statePath,
+    warnings: [],
+  }));
+}
+
+/** Team and personal workflows together, so steps in either can refer to the other. */
+export function mergeWorkflowReads(...reads: WorkflowsRead[]): WorkflowsRead {
+  return {
+    sources: reads.flatMap((read) => read.sources),
+    warnings: reads.flatMap((read) => read.warnings),
+  };
 }
 
 /**

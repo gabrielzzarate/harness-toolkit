@@ -4,8 +4,18 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { scanCatalogWithWarnings } from '../catalog/scanner.js';
 import { readMarketplace, withTeamMarketplace } from '../marketplace/reader.js';
+import { resolveDashboard } from '../dashboard/resolver.js';
 import type { MarketplaceRead } from '../marketplace/types.js';
-import { readTeamWorkflows, readWorkflowsDir, withWorkflows } from './reader.js';
+import { searchCatalog } from '../search/search.js';
+import { addFavorite, createWorkflow, deleteWorkflow, emptyState, updateWorkflow } from '../state/operations.js';
+import type { State } from '../state/types.js';
+import {
+  mergeWorkflowReads,
+  personalWorkflowSources,
+  readTeamWorkflows,
+  readWorkflowsDir,
+  withWorkflows,
+} from './reader.js';
 import { workflowsUsing } from './resolve.js';
 
 const TEAM = resolve(import.meta.dirname, '../../../test/fixtures/marketplace/team-market');
@@ -120,5 +130,133 @@ describe('workflows in the composed catalog', () => {
     const team = await readTeam('nowhere');
     const scan = withTeamMarketplace(await scanCatalogWithWarnings({}), team);
     expect(withWorkflows(scan, await readTeamWorkflows(team))).toBe(scan);
+  });
+});
+
+describe('personal workflows in the composed catalog (#15)', () => {
+  const STATE_PATH = '/home/me/.config/harness-toolkit/state.json';
+  const reviewSnapshot = {
+    type: 'workflow' as const,
+    scope: 'personal' as const,
+    displayName: 'My review',
+    invocationName: 'my-review',
+    description: '',
+  };
+
+  function withPersonal(): State {
+    const state = createWorkflow(emptyState(), {
+      title: 'My review',
+      description: 'Plan with the team, then ship.',
+      steps: [
+        { use: '/shipping:ship', notes: 'Ship it **first**.' },
+        { use: '/planning:grill' },
+        { use: 'workflow:team/plan-to-ship', notes: 'Then the team recipe.' },
+        { use: '/nope' },
+      ],
+      body: 'When I review my own work.',
+    });
+    return createWorkflow(state, { title: 'Second', steps: [{ use: 'workflow:personal/my-review' }] });
+  }
+
+  /** The catalog as the server composes it: team workflows plus the state file's personal ones. */
+  async function catalogWith(state: State) {
+    const team = await readTeam();
+    const scan = await scanCatalogWithWarnings({ plugins: { registryFile: installedPluginsFile } });
+    const workflows = mergeWorkflowReads(await readTeamWorkflows(team), {
+      sources: personalWorkflowSources(state.workflows, STATE_PATH),
+      warnings: [],
+    });
+    return withWorkflows(withTeamMarketplace(scan, team), workflows);
+  }
+
+  it('lists them as workflow:personal/<name>, stored in the state file', async () => {
+    const { items } = await catalogWith(withPersonal());
+    const mine = items.filter((item) => item.scope === 'personal');
+    expect(mine.map((item) => item.id)).toEqual(['workflow:personal/my-review', 'workflow:personal/second']);
+    expect(mine[0]).toMatchObject({
+      type: 'workflow',
+      displayName: 'My review',
+      invocationName: 'my-review',
+      description: 'Plan with the team, then ship.',
+      body: 'When I review my own work.',
+      sourcePath: STATE_PATH,
+      warnings: [],
+    });
+    expect(mine[0]!.workflow!.marketplace).toBeUndefined();
+  });
+
+  it('resolves their steps like team workflows, including references to other workflows', async () => {
+    const { items } = await catalogWith(withPersonal());
+    const review = items.find((item) => item.id === 'workflow:personal/my-review')!;
+    expect(
+      review.workflow!.steps.map((step) => [step.use, step.status, step.status !== 'not-found' && step.item.id]),
+    ).toEqual([
+      ['/shipping:ship', 'available', 'skill:plugin/shipping:ship'],
+      ['/planning:grill', 'not-installed', 'skill:team/planning:grill'],
+      ['workflow:team/plan-to-ship', 'available', 'workflow:team/plan-to-ship'],
+      ['/nope', 'not-found', false],
+    ]);
+    expect(review.workflow!.steps[0]!.notes).toBe('Ship it **first**.');
+    const second = items.find((item) => item.id === 'workflow:personal/second')!;
+    expect(second.workflow!.steps[0]).toMatchObject({
+      status: 'available',
+      item: { id: 'workflow:personal/my-review' },
+    });
+  });
+
+  it('shows up in "used in workflows" lists and in search', async () => {
+    const { items } = await catalogWith(withPersonal());
+    expect(workflowsUsing('skill:plugin/shipping:ship', items).map((item) => item.id)).toEqual([
+      'workflow:personal/my-review',
+      'workflow:team/plan-to-ship',
+    ]);
+    expect(workflowsUsing('workflow:team/plan-to-ship', items).map((item) => item.id)).toEqual([
+      'workflow:personal/my-review',
+    ]);
+    expect(searchCatalog(items, 'my review').results[0]!.item.id).toBe('workflow:personal/my-review');
+  });
+
+  it('follows edits: a retitle keeps the ID, and the steps resolve again', async () => {
+    const state = updateWorkflow(withPersonal(), 'my-review', {
+      title: 'Renamed',
+      steps: [{ use: '/planning:grill' }],
+    });
+    const { items } = await catalogWith(state);
+    const review = items.find((item) => item.id === 'workflow:personal/my-review')!;
+    expect(review.displayName).toBe('Renamed');
+    expect(review.workflow!.steps.map((step) => step.status)).toEqual(['not-installed']);
+  });
+
+  it('adds nothing without personal workflows', async () => {
+    const scan = await scanCatalogWithWarnings({});
+    const read = mergeWorkflowReads(await readTeamWorkflows(await readTeam('nowhere')), {
+      sources: personalWorkflowSources(undefined, STATE_PATH),
+      warnings: [],
+    });
+    expect(withWorkflows(scan, read)).toBe(scan);
+  });
+
+  it('can be favorited onto the dashboard, and deleting one removes its card', async () => {
+    let state = addFavorite(withPersonal(), 'workflow:personal/my-review', reviewSnapshot, new Date());
+    let dashboard = resolveDashboard(state, (await catalogWith(state)).items);
+    expect(dashboard.sections[0]!.cards).toEqual([
+      expect.objectContaining({ id: 'workflow:personal/my-review', missing: false, stepCount: 4 }),
+    ]);
+
+    state = deleteWorkflow(state, 'my-review');
+    dashboard = resolveDashboard(state, (await catalogWith(state)).items);
+    expect(dashboard.favoriteIds).toEqual([]);
+    expect(dashboard.sections[0]!.cards).toEqual([]);
+  });
+
+  it('becomes a ghost card only if it vanishes some other way (a hand-edited state file)', async () => {
+    let state = addFavorite(withPersonal(), 'workflow:personal/my-review', reviewSnapshot, new Date());
+    const { 'my-review': _gone, ...rest } = state.workflows!;
+    state = { ...state, workflows: rest };
+    const dashboard = resolveDashboard(state, (await catalogWith(state)).items);
+    expect(dashboard.sections[0]!.cards[0]).toMatchObject({
+      missing: true,
+      unavailable: { origin: 'Your personal workflows' },
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /** Copies `text` to the clipboard and briefly confirms. */
-export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+export function CopyButton({ text, label = 'Copy', title }: { text: string; label?: string; title?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
   }
 
   return (
-    <button type="button" className="copy-button" onClick={copy} aria-live="polite" title={`Copy ${text}`}>
+    <button type="button" className="copy-button" onClick={copy} aria-live="polite" title={title ?? `Copy ${text}`}>
       {state === 'copied' ? 'Copied ✓' : state === 'failed' ? 'Copy failed' : label}
     </button>
   );

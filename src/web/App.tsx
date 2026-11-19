@@ -6,12 +6,15 @@ import { CommandPalette } from './CommandPalette.js';
 import { UsagePage } from './UsagePage.js';
 import { SettingsPage } from './SettingsPage.js';
 import { FirstRunPicker } from './TeamMarketplace.js';
+import { EditWorkflowPage, NewWorkflowPage } from './WorkflowEditor.js';
 
 /**
  * Routes (from the PRD):
  *   /            Dashboard (default)
  *   /catalog     Catalog grid
  *   /items/:id   Item detail (ID is URL-encoded)
+ *   /workflows/new          New personal workflow
+ *   /workflows/:name/edit   Edit a personal workflow
  *   /usage       Usage stats from prompt history
  *   /settings    Settings (team marketplace)
  */
@@ -26,6 +29,7 @@ export function App() {
               Dashboard
             </NavLink>
             <NavLink to="/catalog">Catalog</NavLink>
+            <NavLink to="/workflows/new">New workflow</NavLink>
             <NavLink to="/usage">Usage</NavLink>
             <NavLink to="/settings">Settings</NavLink>
           </nav>
@@ -36,6 +40,8 @@ export function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/items/:id" element={<ItemDetailPage />} />
+            <Route path="/workflows/new" element={<NewWorkflowPage />} />
+            <Route path="/workflows/:name/edit" element={<EditWorkflowPage />} />
             <Route path="/usage" element={<UsagePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<p className="muted">Page not found.</p>} />

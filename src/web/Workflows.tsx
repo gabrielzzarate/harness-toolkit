@@ -1,8 +1,12 @@
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import type { CatalogItem, ResolvedStep } from '../core/catalog/types.js';
+import { serializeWorkflow, type Workflow } from '../core/workflows/parser.js';
 import { workflowsUsing } from '../core/workflows/resolve.js';
+import { deleteWorkflow, workflowExportUrl } from './api.js';
 import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
+import { useFavorites } from './favorites.js';
 import { Markdown } from './Markdown.js';
 import { InstalledBadge } from './TeamMarketplace.js';
 import { useCatalog } from './useCatalog.js';
@@ -25,7 +29,7 @@ export function WorkflowCardSummary({ item }: { item: CatalogItem }) {
   return (
     <p className="card-origin muted workflow-card-summary">
       <span className="card-origin-kind">{item.scope}</span>
-      {marketplace && <> {marketplace} · </>}
+      {marketplace ? <> {marketplace} · </> : ' '}
       {stepCountLabel(steps.length)}
       {missing > 0 && <span className="workflow-card-missing"> · {missing} unavailable</span>}
     </p>
@@ -48,6 +52,8 @@ export function WorkflowDetail({ item }: { item: CatalogItem }) {
         {item.description && <p className="detail-description">{item.description}</p>}
         <FavoriteControl id={item.id} name={item.displayName} />
       </header>
+
+      {item.scope === 'personal' && <PersonalWorkflowActions item={item} />}
 
       {item.warnings.length > 0 && (
         <section className="detail-warnings" role="alert">
@@ -95,7 +101,7 @@ export function WorkflowDetail({ item }: { item: CatalogItem }) {
             </>
           )}
         </dd>
-        <dt>Source</dt>
+        <dt>{item.scope === 'personal' ? 'Stored in' : 'Source'}</dt>
         <dd>
           <code className="detail-path">{item.sourcePath}</code>
         </dd>
@@ -105,6 +111,66 @@ export function WorkflowDetail({ item }: { item: CatalogItem }) {
         </dd>
       </dl>
     </article>
+  );
+}
+
+/** The workflow a catalog item was made from, for exporting it in the team file format. */
+export function workflowOfItem(item: CatalogItem): Workflow {
+  return {
+    title: item.displayName,
+    description: item.description,
+    body: item.body,
+    steps: (item.workflow?.steps ?? []).map(({ use, notes }) => (notes ? { use, notes } : { use })),
+  };
+}
+
+/** Edit, export, and delete for a personal workflow (#15), plus where an export goes. */
+function PersonalWorkflowActions({ item }: { item: CatalogItem }) {
+  const navigate = useNavigate();
+  const { isFavorite } = useFavorites();
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string>();
+  const name = item.invocationName;
+  const markdown = serializeWorkflow(workflowOfItem(item));
+
+  async function remove() {
+    const onDashboard = isFavorite(item.id) ? ' It will also be removed from your dashboard.' : '';
+    if (!window.confirm(`Delete the workflow "${item.displayName}"?${onDashboard} This can't be undone.`)) return;
+    setDeleting(true);
+    setError(undefined);
+    try {
+      await deleteWorkflow(name);
+      void navigate('/catalog?type=workflow');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <section className="personal-workflow-actions" aria-label="Personal workflow">
+      <div className="personal-workflow-buttons">
+        <Link to={`/workflows/${encodeURIComponent(name)}/edit`} className="section-action primary">
+          Edit
+        </Link>
+        <a href={workflowExportUrl(name)} download={`${name}.md`} className="section-action">
+          Download .md
+        </a>
+        <CopyButton text={markdown} label="Copy markdown" title="Copy the workflow file's markdown" />
+        <button type="button" className="section-action danger" disabled={deleting} onClick={() => void remove()}>
+          {deleting ? 'Deleting…' : 'Delete'}
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="muted personal-workflow-hint">
+        To share it, add the file as <code>workflows/{name}.md</code> in your team marketplace repo and open a PR. It is
+        already in the team workflow format; teammates see it after <code>/plugin marketplace update</code>.
+      </p>
+    </section>
   );
 }
 

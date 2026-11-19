@@ -1,9 +1,11 @@
-import type { CatalogItem } from '../catalog/types.js';
+import type { CatalogItem, WorkflowStep } from '../catalog/types.js';
+import type { Workflow } from '../workflows/parser.js';
 import {
   DEFAULT_SECTION_ID,
   DEFAULT_SECTION_NAME,
   STATE_VERSION,
   type ItemSnapshot,
+  type PersonalWorkflow,
   type Section,
   type State,
   type TeamMarketplaceSetting,
@@ -379,4 +381,187 @@ export function setTeamMarketplace(state: State, setting: TeamMarketplaceSetting
   if (current === null && next === null) return state;
   if (current && next && current.name === next.name && current.source === next.source) return state;
   return { ...state, teamMarketplace: next };
+}
+
+// ---- Personal workflows (#15) -------------------------------------------------
+
+/** The catalog item ID of the personal workflow named `name`. */
+export function personalWorkflowId(name: string): string {
+  return `workflow:personal/${name}`;
+}
+
+/** What a personal workflow is made of, as the editor sends it. */
+export type WorkflowInput = Pick<Workflow, 'title' | 'steps'> & Partial<Pick<Workflow, 'description' | 'body'>>;
+
+/** Lower-case letters, digits, and single dashes; no leading or trailing dash. */
+const WORKFLOW_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Whether `name` is a valid personal workflow name (a slug like `plan-to-issues`). */
+export function isWorkflowName(name: string): boolean {
+  return WORKFLOW_NAME.test(name);
+}
+
+/**
+ * Adds a personal workflow. Its name is `options.name` when given (it must
+ * be a slug like `plan-to-issues`, and not taken: `invalid` / `conflict`),
+ * else a slug of the title made unique (`plan`, `plan-2`, ...). Use
+ * `nextWorkflowName` to learn the name beforehand.
+ *
+ * The workflow is normalized (see `normalizeWorkflow`) and must have a title
+ * and at least one step (`invalid` otherwise).
+ */
+export function createWorkflow(state: State, input: WorkflowInput, options: { name?: string; now?: Date } = {}): State {
+  const workflow = normalizeWorkflow(input);
+  const name =
+    options.name === undefined ? uniqueWorkflowName(state, workflow.title) : requireFreeName(state, options.name);
+  const at = (options.now ?? new Date()).toISOString();
+  return {
+    ...state,
+    workflows: { ...state.workflows, [name]: { ...workflow, createdAt: at, updatedAt: at } },
+  };
+}
+
+/** The name `createWorkflow(state, input)` would give a workflow titled `title`. */
+export function nextWorkflowName(state: State, title: string): string {
+  return uniqueWorkflowName(state, validTitle(title));
+}
+
+/**
+ * Changes a personal workflow. Each field present in `change` replaces the
+ * stored one; `steps` replaces the whole list, which is how steps are added,
+ * removed, reordered, and their notes edited (see `core/workflows/steps.ts`).
+ * The name never changes, so favorites and links survive a retitle.
+ *
+ * Same validation as `createWorkflow`. Throws `not-found` for an unknown
+ * name. A change that leaves the workflow as it was is a no-op (the same
+ * state object, so nothing is written).
+ */
+export function updateWorkflow(
+  state: State,
+  name: string,
+  change: Partial<WorkflowInput>,
+  now: Date = new Date(),
+): State {
+  const current = requireWorkflow(state, name);
+  const next = normalizeWorkflow({
+    title: change.title ?? current.title,
+    description: change.description ?? current.description,
+    body: change.body ?? current.body,
+    steps: change.steps ?? current.steps,
+  });
+  if (sameWorkflow(current, next)) return state;
+  return {
+    ...state,
+    workflows: { ...state.workflows, [name]: { ...current, ...next, updatedAt: now.toISOString() } },
+  };
+}
+
+/**
+ * Deletes a personal workflow. If it was a favorite, the favorite goes too,
+ * in the same write: deleting is something you did here on purpose, and
+ * there'd be nothing to reinstall, so a ghost card would only be clutter.
+ * Throws `not-found` for an unknown name.
+ */
+export function deleteWorkflow(state: State, name: string): State {
+  requireWorkflow(state, name);
+  const { [name]: _deleted, ...workflows } = state.workflows!;
+  return removeFavorite({ ...state, workflows }, personalWorkflowId(name));
+}
+
+/**
+ * A workflow as it's stored: title, description, and step references
+ * trimmed; the description on one line; notes trimmed and dropped when
+ * blank; the body without leading blank lines or trailing whitespace. These
+ * are the same normalizations `serializeWorkflow` and `parseWorkflow` apply,
+ * so a stored workflow survives export and re-import unchanged.
+ *
+ * Throws `invalid` for a blank title, no steps, or a step without a
+ * reference, and for fields of the wrong type (input from the API).
+ */
+export function normalizeWorkflow(input: WorkflowInput): Workflow {
+  const title = validTitle(input.title);
+  const description = optionalText(input.description, 'description').replace(/\s+/g, ' ').trim();
+  const body = optionalText(input.body, 'body')
+    .replace(/^(?:[ \t]*\r?\n)+/, '')
+    .trimEnd();
+  if (!Array.isArray(input.steps)) throw invalidWorkflow('"steps" must be a list');
+  if (input.steps.length === 0) throw invalidWorkflow('A workflow needs at least one step');
+  const steps = input.steps.map((step: unknown, index): WorkflowStep => {
+    const label = `Step ${index + 1}`;
+    if (typeof step !== 'object' || step === null || Array.isArray(step)) {
+      throw invalidWorkflow(`${label} must be { use, notes? }`);
+    }
+    const { use, notes } = step as Record<string, unknown>;
+    const reference = typeof use === 'string' ? use.trim() : '';
+    if (!reference) throw invalidWorkflow(`${label} needs an item to use`);
+    if (notes !== undefined && notes !== null && typeof notes !== 'string') {
+      throw invalidWorkflow(`${label}'s notes must be text`);
+    }
+    const trimmed = typeof notes === 'string' ? notes.trim() : '';
+    return trimmed ? { use: reference, notes: trimmed } : { use: reference };
+  });
+  return { title, description, steps, body };
+}
+
+function validTitle(title: unknown): string {
+  const trimmed = typeof title === 'string' ? title.trim() : '';
+  if (!trimmed) throw invalidWorkflow('A workflow needs a title');
+  return trimmed;
+}
+
+function optionalText(value: unknown, field: string): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw invalidWorkflow(`"${field}" must be text`);
+  return value;
+}
+
+function invalidWorkflow(message: string): StateOperationError {
+  return new StateOperationError('invalid', message);
+}
+
+function requireWorkflow(state: State, name: string): PersonalWorkflow {
+  const workflow = Object.hasOwn(state.workflows ?? {}, name) ? state.workflows![name] : undefined;
+  if (!workflow) throw new StateOperationError('not-found', `No personal workflow named ${name}`);
+  return workflow;
+}
+
+function requireFreeName(state: State, name: string): string {
+  if (!isWorkflowName(name)) {
+    throw invalidWorkflow(
+      `Workflow names are lower-case letters, digits, and dashes, like plan-to-issues (got "${name}")`,
+    );
+  }
+  if (Object.hasOwn(state.workflows ?? {}, name)) {
+    throw new StateOperationError('conflict', `A personal workflow named ${name} already exists`);
+  }
+  return name;
+}
+
+function uniqueWorkflowName(state: State, title: string): string {
+  // Capped, since the name ends up in URLs and as the exported file name.
+  const base = slugify(title).slice(0, 60).replace(/-+$/, '') || 'workflow';
+  const taken = (name: string) => Object.hasOwn(state.workflows ?? {}, name);
+  if (!taken(base)) return base;
+  let n = 2;
+  while (taken(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+/** `Plan → Ship!` → `plan-ship`: lower-case letters and digits joined by single dashes. */
+function slugify(text: string): string {
+  return text
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function sameWorkflow(a: Workflow, b: Workflow): boolean {
+  return (
+    a.title === b.title &&
+    a.description === b.description &&
+    a.body === b.body &&
+    a.steps.length === b.steps.length &&
+    a.steps.every((step, i) => step.use === b.steps[i]!.use && step.notes === b.steps[i]!.notes)
+  );
 }
