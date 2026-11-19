@@ -9,6 +9,7 @@ import { ItemUsageStats } from './ItemUsageStats.js';
 import { useLiveVersion } from './live.js';
 import { Markdown } from './Markdown.js';
 import { TeamInstallSection } from './TeamMarketplace.js';
+import { UsedInWorkflows, WorkflowDetail } from './Workflows.js';
 
 type ItemLoad =
   | { status: 'loading' }
@@ -57,7 +58,8 @@ export function ItemDetailPage() {
       {load.status === 'loading' && <p className="muted">Loading…</p>}
       {load.status === 'error' && <p className="error">{load.message}</p>}
       {load.status === 'not-found' && <NotFound id={id} />}
-      {load.status === 'ready' && <ItemDetail item={load.item} />}
+      {load.status === 'ready' &&
+        (load.item.type === 'workflow' ? <WorkflowDetail item={load.item} /> : <ItemDetail item={load.item} />)}
     </div>
   );
 }
@@ -151,6 +153,8 @@ function ItemDetail({ item }: { item: CatalogItem }) {
       </dl>
 
       <ItemUsageStats item={item} />
+
+      <UsedInWorkflows itemId={item.id} />
 
       {frontmatter.length > 0 && (
         <section>

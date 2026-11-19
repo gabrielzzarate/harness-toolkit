@@ -3,7 +3,7 @@ import type { CatalogItem, ItemScope, ItemType } from '../core/catalog/types.js'
 import type { KnownProject } from '../core/history/types.js';
 
 /** The types offered as filter chips, in display order. */
-const FILTER_TYPES: ItemType[] = ['skill', 'command', 'agent'];
+const FILTER_TYPES: ItemType[] = ['skill', 'command', 'agent', 'workflow'];
 
 /**
  * Sources in display order. A chip only appears for sources the catalog
