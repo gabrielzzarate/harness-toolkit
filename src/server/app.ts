@@ -22,6 +22,15 @@ export function createApp({ claudeDir, webRoot }: AppOptions): Hono {
     return c.json(body);
   });
 
+  // The ID arrives URL-encoded (it contains `:` and `/`); Hono decodes it.
+  app.get('/api/items/:id', async (c) => {
+    const id = c.req.param('id');
+    const items = await scanCatalog({ userDir: claudeDir });
+    const item = items.find((candidate) => candidate.id === id);
+    if (!item) return c.json({ error: `No catalog item with ID ${id}` }, 404);
+    return c.json(item);
+  });
+
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 
   if (webRoot) app.get('*', serveSpa(webRoot));

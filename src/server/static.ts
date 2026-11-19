@@ -31,7 +31,9 @@ export function serveSpa(webRoot: string): Handler {
           : 'no-cache';
         return c.body(file, 200, { 'Content-Type': type, 'Cache-Control': cache });
       }
-      return c.text('Not found', 404);
+      // Client routes can contain dots too (e.g. an item ID like `foo.bar`),
+      // so only a missing build asset is a real 404.
+      if (c.req.path.startsWith('/assets/')) return c.text('Not found', 404);
     }
     const index = await readFile(join(root, 'index.html'), 'utf8');
     return c.html(index, 200, { 'Cache-Control': 'no-cache' });
