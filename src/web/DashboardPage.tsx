@@ -32,6 +32,7 @@ import { DEFAULT_SECTION_ID, DEFAULT_SECTION_NAME } from '../core/state/types.js
 import { CopyButton } from './CopyButton.js';
 import { useFavorites } from './favorites.js';
 import { StarButton } from './StarButton.js';
+import { SuggestedFavorites } from './SuggestedFavorites.js';
 
 export function DashboardPage() {
   const { load } = useFavorites();
@@ -51,6 +52,7 @@ export function DashboardPage() {
   return (
     <>
       {favoriteIds.length === 0 && <EmptyDashboard />}
+      <SuggestedFavorites />
       <DashboardBoard dashboard={load.dashboard} />
       <AddSectionForm />
     </>

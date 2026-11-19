@@ -94,3 +94,13 @@ export function updateSection(id: string, change: { name?: string; position?: nu
 export function deleteSection(id: string): Promise<Dashboard> {
   return mutateDashboard('DELETE', `/api/sections/${encodeURIComponent(id)}`);
 }
+
+// ---- Usage (#10) ----
+import type { UsageResponse } from '../core/history/types.js';
+
+/** Usage stats from prompt history, computed fresh by the server on each request. */
+export async function fetchUsage(signal?: AbortSignal): Promise<UsageResponse> {
+  const res = await fetch('/api/usage', { signal });
+  if (!res.ok) throw new Error(`Usage request failed (${res.status})`);
+  return res.json() as Promise<UsageResponse>;
+}

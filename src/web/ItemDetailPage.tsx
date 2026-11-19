@@ -5,6 +5,7 @@ import type { CatalogItem, ItemScope, PluginOrigin } from '../core/catalog/types
 import { fetchItem, ItemNotFoundError } from './api.js';
 import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
+import { ItemUsageStats } from './ItemUsageStats.js';
 import { Markdown } from './Markdown.js';
 
 type ItemLoad =
@@ -135,6 +136,8 @@ function ItemDetail({ item }: { item: CatalogItem }) {
           <code className="detail-path">{item.id}</code>
         </dd>
       </dl>
+
+      <ItemUsageStats item={item} />
 
       {frontmatter.length > 0 && (
         <section>
