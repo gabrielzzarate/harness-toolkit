@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { UsageResponse } from '../core/history/types.js';
 import { fetchUsage } from './api.js';
+import { useLiveVersion } from './live.js';
 
 export type UsageLoad =
   | { status: 'loading' }
@@ -8,11 +9,13 @@ export type UsageLoad =
   | { status: 'ready'; usage: UsageResponse };
 
 /**
- * Loads usage stats on mount. The server recomputes them from prompt history
- * on every request, so each view that mounts sees current numbers.
+ * Loads usage stats on mount, and again when the catalog changes (#12) so
+ * new or removed items are reflected. The server recomputes them from prompt
+ * history on every request. A refetch keeps showing the previous numbers.
  */
 export function useUsage(): UsageLoad {
   const [load, setLoad] = useState<UsageLoad>({ status: 'loading' });
+  const catalogVersion = useLiveVersion('catalog-changed');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -23,7 +26,7 @@ export function useUsage(): UsageLoad {
         setLoad({ status: 'error', message: err instanceof Error ? err.message : String(err) });
       });
     return () => controller.abort();
-  }, []);
+  }, [catalogVersion]);
 
   return load;
 }

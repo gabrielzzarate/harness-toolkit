@@ -5,6 +5,7 @@ import type { CatalogItem } from '../core/catalog/types.js';
 import { buildSearchIndex, originLabel, search, type SearchResult } from '../core/search/search.js';
 import { fetchCatalog } from './api.js';
 import { useFavorites } from './favorites.js';
+import { useLiveVersion } from './live.js';
 
 /** Rendered results are capped so huge catalogs stay fast. */
 const RESULT_LIMIT = 50;
@@ -65,13 +66,17 @@ export function CommandPalette() {
   );
 }
 
-/** Keeps the last fetched catalog across openings; refetches each time the palette opens. */
+/**
+ * Keeps the last fetched catalog across openings; refetches each time the
+ * palette opens and on `catalog-changed` while it's open.
+ */
 let cachedItems: CatalogItem[] | undefined;
 
 function usePaletteCatalog(): CatalogLoad {
   const [load, setLoad] = useState<CatalogLoad>(
     cachedItems ? { status: 'ready', items: cachedItems } : { status: 'loading' },
   );
+  const live = useLiveVersion('catalog-changed');
   useEffect(() => {
     const controller = new AbortController();
     fetchCatalog(controller.signal)
@@ -84,7 +89,7 @@ function usePaletteCatalog(): CatalogLoad {
         setLoad({ status: 'error', message: err instanceof Error ? err.message : String(err) });
       });
     return () => controller.abort();
-  }, []);
+  }, [live]);
   return load;
 }
 
