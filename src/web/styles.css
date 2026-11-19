@@ -1774,3 +1774,142 @@ body {
   margin: 0;
   font-size: 0.8rem;
 }
+
+/* Workflows (#14) */
+
+.workflow-card-missing {
+  color: var(--warning);
+}
+
+.dashboard-card-steps {
+  align-self: flex-start;
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.dashboard-card-steps:hover {
+  text-decoration: underline;
+}
+
+.workflow-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workflow-step {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.workflow-step.is-not-installed {
+  border-color: color-mix(in srgb, var(--warning) 50%, var(--border));
+}
+
+.workflow-step.is-not-found {
+  border-style: dashed;
+}
+
+.workflow-step-number {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--badge-bg);
+  color: var(--muted);
+}
+
+.workflow-step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.workflow-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.workflow-step-name {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.workflow-step-ref {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.workflow-step-trigger code.muted {
+  color: var(--muted);
+}
+
+.workflow-step-install {
+  font-size: 0.8rem;
+}
+
+.workflow-step-install code {
+  flex: 1;
+}
+
+.workflow-step-hint {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.workflow-step-notes {
+  font-size: 0.875rem;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.workflow-step-notes .markdown {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.workflow-step-notes .markdown > :first-child {
+  margin-top: 0;
+}
+
+.workflow-step-notes .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.used-in-workflows {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.used-in-description {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+}
+
+.used-in-workflows a {
+  color: var(--accent);
+}

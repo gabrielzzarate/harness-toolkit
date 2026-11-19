@@ -37,6 +37,48 @@ export interface CatalogItem {
    * items whose plugin was installed from it.
    */
   team?: TeamOrigin;
+  /** Set exactly when `type` is `workflow`: its steps, resolved against the catalog (#14). */
+  workflow?: WorkflowInfo;
+}
+
+/** A workflow item's steps, in order, each resolved against the catalog (#14). */
+export interface WorkflowInfo {
+  steps: ResolvedStep[];
+  /** For team workflows: the team marketplace whose `workflows/` folder holds the file. */
+  marketplace?: string;
+}
+
+/** One workflow step as written: an item reference plus optional notes. */
+export interface WorkflowStep {
+  /**
+   * What the step refers to, as written: trigger syntax (`/grill-me`,
+   * `/plugin:name`, `@agent-reviewer`), a bare name, or a full item ID.
+   */
+  use: string;
+  notes?: string;
+}
+
+/**
+ * A step with what its reference resolved to:
+ * - `available`: an installed item (user, project, or plugin scope), or another workflow;
+ * - `not-installed`: only a team marketplace item whose plugin isn't installed;
+ * - `not-found`: nothing in the catalog.
+ */
+export type ResolvedStep = WorkflowStep &
+  (
+    | { status: 'available'; item: StepItem }
+    | { status: 'not-installed'; item: StepItem; installCommand?: string }
+    | { status: 'not-found' }
+  );
+
+/** The item a step resolved to, with what the detail page needs to show it. */
+export interface StepItem {
+  id: string;
+  type: ItemType;
+  scope: ItemScope;
+  displayName: string;
+  /** What to type in Claude Code: the step's own trigger text when it was written as one. Absent for workflows. */
+  trigger?: string;
 }
 
 /** The team marketplace plugin an item belongs to (#13). */

@@ -6,6 +6,7 @@ import { discoverProjects, readHistory, usageFromHistory } from '../core/history
 import type { KnownProject, ProjectsResponse, UsageResponse } from '../core/history/types.js';
 import { marketplaceFiles, readMarketplace, withTeamMarketplace } from '../core/marketplace/reader.js';
 import { createStateStore } from '../core/state/store.js';
+import { readTeamWorkflows, withWorkflows } from '../core/workflows/reader.js';
 import { favoriteRoutes } from './favorites.js';
 import { settingsRoutes } from './settings.js';
 import { serveSpa } from './static.js';
@@ -49,7 +50,8 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile }: AppOpt
   const scan = async () => {
     const projectDirs = (await knownProjects()).map((project) => project.path);
     const [catalog, team] = await Promise.all([scanCatalogWithWarnings({ ...roots, projectDirs }), readTeam()]);
-    return withTeamMarketplace(catalog, team);
+    // Team workflows (#14) resolve their steps against everything, team items included.
+    return withWorkflows(withTeamMarketplace(catalog, team), await readTeamWorkflows(team));
   };
   const scanItems = async () => (await scan()).items;
 
