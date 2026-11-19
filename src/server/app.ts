@@ -2,8 +2,8 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { claudeConfigRoots, scanCatalogWithWarnings } from '../core/catalog/scanner.js';
 import type { CatalogResponse } from '../core/catalog/types.js';
-import { discoverProjects } from '../core/history/reader.js';
-import type { KnownProject, ProjectsResponse } from '../core/history/types.js';
+import { discoverProjects, readHistory, usageFromHistory } from '../core/history/reader.js';
+import type { KnownProject, ProjectsResponse, UsageResponse } from '../core/history/types.js';
 import { favoriteRoutes } from './favorites.js';
 import { serveSpa } from './static.js';
 
@@ -59,6 +59,14 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile }: AppOpt
     const item = items.find((candidate) => candidate.id === id);
     if (!item) return c.json({ error: `No catalog item with ID ${id}` }, 404);
     return c.json(item);
+  });
+
+  // Usage stats (#10): computed fresh from history and the current catalog on
+  // every request, in memory only. Nothing from history is stored or logged.
+  app.get('/api/usage', async (c) => {
+    const [entries, { items }] = await Promise.all([readHistory(history), scan()]);
+    const body: UsageResponse = { ...usageFromHistory(entries, items), computedAt: new Date().toISOString() };
+    return c.json(body);
   });
 
   app.route('/', favoriteRoutes({ statePath, scan: scanItems }));

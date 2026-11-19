@@ -1,8 +1,9 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename, isAbsolute, resolve } from 'node:path';
-import type { KnownProject } from './types.js';
+import type { History, HistoryEntry, KnownProject } from './types.js';
 
-export type { KnownProject } from './types.js';
+export type { History, HistoryEntry, KnownProject } from './types.js';
+export { usageFromHistory } from './usage.js';
 
 /**
  * History Reader: derives facts from Claude Code's prompt history
@@ -10,28 +11,11 @@ export type { KnownProject } from './types.js';
  *
  * Reading and deriving are separate: `readHistory` does the only file access
  * and returns the parsed entries; pure functions like `projectsFromHistory`
- * derive answers from them. Usage stats (#10) slot in as another pure
- * function over the same `History`.
+ * derive answers from them: `projectsFromHistory` here, and
+ * `usageFromHistory` (usage stats, #10) in `usage.ts`.
  *
  * Privacy: history stays in memory. Nothing here writes anywhere.
  */
-
-/** One prompt from the history file. Fields Claude Code didn't write are left out. */
-export interface HistoryEntry {
-  /** The prompt as typed, e.g. `/grill-me plan the launch`. */
-  prompt: string;
-  /** Milliseconds since the epoch. */
-  timestamp?: number;
-  /** Absolute path of the project the prompt was typed in. */
-  project?: string;
-}
-
-export interface History {
-  /** Entries in file order (oldest first, as Claude Code appends). */
-  entries: HistoryEntry[];
-  /** Lines that weren't a JSON object with a string `display`; they're skipped. */
-  malformedLines: number;
-}
 
 
 /**
