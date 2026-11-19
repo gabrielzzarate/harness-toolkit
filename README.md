@@ -2,7 +2,7 @@
 
 A local command-center companion app for Claude Code. It catalogs the skills, slash commands, agents, and workflows available to you, and lets you pin favorites into a dashboard you use while you work.
 
-> Status: early. It currently lists your user-level skills. See the PRD (issue #1) for the full design.
+> Status: v1 feature-complete; distribution is being verified (issue #16). See the PRD (issue #1) for the full design.
 
 ## At a glance
 
@@ -13,13 +13,29 @@ A local command-center companion app for Claude Code. It catalogs the skills, sl
 - **Usage stats**: read from `~/.claude/history.jsonl`. They stay on your machine.
 - **State**: `~/.config/harness-toolkit/state.json`.
 
-## Running it
+## Getting started
 
-```sh
-npx github:gabrielzzarate/harness-toolkit
-```
+You need **Node.js 20 or newer** and **read access to this repo** (it's private): git has to be signed in to GitHub, with an SSH key or with `gh auth login` then `gh auth setup-git`. If git says "repository not found", one of those is missing.
 
-From a clone, `npm start` builds on first run, then serves on `http://127.0.0.1:4317` (or the next free port) and opens your browser.
+1. In a terminal you can leave open, run:
+
+   ```sh
+   npx github:gabrielzzarate/harness-toolkit
+   ```
+
+   The first run takes a minute or two: npm clones the repo, installs it, and builds it. Later runs start in a few seconds. It serves on `http://127.0.0.1:4317` (or the next free port) and opens your browser. Ctrl+C stops it.
+
+2. **Pick your team marketplace.** On first launch a dialog lists the plugin marketplaces Claude Code knows about. Pick your team's to see its plugins (with install commands for the ones you don't have) and its workflows, or **Skip**. Either answer is remembered; change it any time in **Settings**. If your team's marketplace isn't listed, add it in Claude Code with `/plugin marketplace add <owner/repo>` first.
+
+3. **Pin what you use.** Star items in the catalog to put them on your dashboard, and group them into sections.
+
+Your favorites, sections, category picks, and personal workflows are saved in `~/.config/harness-toolkit/state.json` (see `HARNESS_TOOLKIT_STATE` below). harness-toolkit reads `~/.claude` but never writes to it, and nothing leaves your machine.
+
+From a clone, `npm start` does the same: it builds on first run, then serves.
+
+Inside Claude Code, the `/companion` command from the team marketplace prints these launch steps (see [The /companion plugin](#the-companion-plugin)).
+
+## Options
 
 | Flag / env | Effect |
 | --- | --- |
@@ -101,6 +117,20 @@ To propose one to your team, open it and click **Download .md** (or **Copy markd
 | `DELETE /api/workflows/:name` | Delete it, and its favorite |
 | `GET /api/workflows/:name/export` | The workflow file, as a `<name>.md` download |
 
+## The /companion plugin
+
+`plugin/companion/` is a tiny Claude Code plugin with one command, `/companion`, that tells you how to launch harness-toolkit (and starts it in the background if you ask). It's meant to live in the team marketplace repo. To publish it there, copy the folder to `plugins/companion/` in that repo and add an entry to its `.claude-plugin/marketplace.json`:
+
+```json
+{
+  "name": "companion",
+  "source": "./plugins/companion",
+  "description": "How to launch harness-toolkit, the local dashboard for your skills, commands, agents, and workflows."
+}
+```
+
+Teammates then install it with `/plugin install companion@<marketplace-name>`.
+
 ## Development
 
 ```sh
@@ -111,4 +141,4 @@ npm run typecheck
 npm run build      # dist/web (SPA) + dist/node (server)
 ```
 
-Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, and `src/web` is the React SPA. Test fixtures live in `test/fixtures`.
+Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, and `src/web` is the React SPA. Test fixtures live in `test/fixtures`. `plugin/companion` is the Claude Code plugin above; it isn't part of the npm package.
