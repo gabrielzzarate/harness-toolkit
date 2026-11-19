@@ -700,3 +700,43 @@ body {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
+
+/* ---- Project filter and refresh (#9) ---- */
+
+.catalog-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.catalog-toolbar .catalog-warnings {
+  margin-bottom: 0;
+}
+
+.catalog-refresh,
+.catalog-project {
+  font: inherit;
+  font-size: 0.85rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+
+.catalog-refresh:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.catalog-project {
+  max-width: 16rem;
+}
+
+.catalog-project option {
+  background: var(--surface);
+  color: var(--text);
+}

@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem } from '../core/catalog/types.js';
+import type { KnownProject } from '../core/history/types.js';
 import { CatalogFilters, filterCatalog, useCatalogFilters } from './CatalogFilters.js';
 import { StarButton } from './StarButton.js';
 
-export function CatalogGrid({ items }: { items: CatalogItem[] }) {
+export function CatalogGrid({ items, projects = [] }: { items: CatalogItem[]; projects?: KnownProject[] }) {
   const [filters, setFilters] = useCatalogFilters();
 
   if (items.length === 0) {
@@ -19,6 +20,7 @@ export function CatalogGrid({ items }: { items: CatalogItem[] }) {
         counts={counts}
         sourceCounts={sourceCounts}
         availableSources={availableSources}
+        projects={projects}
         onChange={setFilters}
       />
       {visible.length === 0 ? (
@@ -65,8 +67,15 @@ function CatalogCard({ item }: { item: CatalogItem }) {
   );
 }
 
-/** Where a non-user item comes from, e.g. the plugin that provides it. */
+/** Where a non-user item comes from: the plugin that provides it, or its project. */
 function OriginLabel({ item }: { item: CatalogItem }) {
+  if (item.project) {
+    return (
+      <p className="card-origin muted" title={item.project.path}>
+        <span className="card-origin-kind">project</span> {item.project.name}
+      </p>
+    );
+  }
   if (!item.plugin) return null;
   return (
     <p className="card-origin muted">

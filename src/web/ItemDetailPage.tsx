@@ -116,6 +116,13 @@ function ItemDetail({ item }: { item: CatalogItem }) {
         <dd>
           {SCOPE_LABEL[item.scope]}
           {item.plugin && <PluginOriginDetail plugin={item.plugin} />}
+          {item.project && (
+            <>
+              {' '}
+              <code title={item.project.path}>{item.project.name}</code>
+              <span className="muted"> ({item.project.path})</span>
+            </>
+          )}
         </dd>
         <dt>Source</dt>
         <dd>

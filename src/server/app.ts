@@ -1,6 +1,9 @@
+import { join } from 'node:path';
 import { Hono } from 'hono';
 import { claudeConfigRoots, scanCatalogWithWarnings } from '../core/catalog/scanner.js';
 import type { CatalogResponse } from '../core/catalog/types.js';
+import { discoverProjects } from '../core/history/reader.js';
+import type { KnownProject, ProjectsResponse } from '../core/history/types.js';
 import { favoriteRoutes } from './favorites.js';
 import { serveSpa } from './static.js';
 
@@ -11,18 +14,37 @@ export interface AppOptions {
   webRoot?: string;
   /** Path of the personal state file (favorites, sections). */
   statePath: string;
+  /** Claude Code's prompt history, used to discover projects. Defaults to `<claudeDir>/history.jsonl`. */
+  historyFile?: string;
 }
 
+
 /** Builds the HTTP app: a JSON API under /api plus the built SPA. */
-export function createApp({ claudeDir, webRoot, statePath }: AppOptions): Hono {
+export function createApp({ claudeDir, webRoot, statePath, historyFile }: AppOptions): Hono {
   const app = new Hono();
+
+  // Projects come from prompt history. The list is discovered once and kept
+  // in memory until a rescan; project folders themselves are re-read on
+  // every scan but not watched (PRD: refresh button and window focus).
+  const history = historyFile ?? join(claudeDir, 'history.jsonl');
+  let projects: Promise<KnownProject[]> | undefined;
+  const knownProjects = () => (projects ??= discoverProjects(history));
+  const rescanProjects = () => (projects = discoverProjects(history));
 
   // The one place that decides what gets scanned. Scans on every request for
   // now; live updates (#12) will cache the scan and refresh it when
   // ~/.claude changes.
   const roots = claudeConfigRoots(claudeDir);
-  const scan = () => scanCatalogWithWarnings(roots);
+  const scan = async () => {
+    const projectDirs = (await knownProjects()).map((project) => project.path);
+    return scanCatalogWithWarnings({ ...roots, projectDirs });
+  };
   const scanItems = async () => (await scan()).items;
+
+  app.get('/api/projects', async (c) => c.json({ projects: await knownProjects() } satisfies ProjectsResponse));
+  app.post('/api/projects/rescan', async (c) =>
+    c.json({ projects: await rescanProjects() } satisfies ProjectsResponse),
+  );
 
   app.get('/api/catalog', async (c) => {
     const { items, warnings } = await scan();

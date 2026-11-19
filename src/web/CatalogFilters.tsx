@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 import type { CatalogItem, ItemScope, ItemType } from '../core/catalog/types.js';
+import type { KnownProject } from '../core/history/types.js';
 
 /** The types offered as filter chips, in display order. */
 const FILTER_TYPES: ItemType[] = ['skill', 'command', 'agent'];
@@ -23,6 +24,11 @@ export interface CatalogFilterState {
   types: Set<ItemType>;
   /** Selected sources. Empty means "all sources". */
   sources: Set<ItemScope>;
+  /**
+   * Path of a project to narrow to: what's available there, i.e. user and
+   * plugin items plus that project's own. Empty means every project.
+   */
+  project: string;
   query: string;
 }
 
@@ -46,6 +52,7 @@ export function useCatalogFilters(): [CatalogFilterState, (next: CatalogFilterSt
   const state: CatalogFilterState = {
     types: parseList(params.get('type'), FILTER_TYPES),
     sources: parseList(params.get('source'), FILTER_SOURCES),
+    project: params.get('project') ?? '',
     query: params.get('q') ?? '',
   };
 
@@ -53,6 +60,8 @@ export function useCatalogFilters(): [CatalogFilterState, (next: CatalogFilterSt
     const nextParams = new URLSearchParams(params);
     setList(nextParams, 'type', FILTER_TYPES, next.types);
     setList(nextParams, 'source', FILTER_SOURCES, next.sources);
+    if (next.project) nextParams.set('project', next.project);
+    else nextParams.delete('project');
     if (next.query) nextParams.set('q', next.query);
     else nextParams.delete('q');
     setParams(nextParams, { replace: true });
@@ -61,11 +70,12 @@ export function useCatalogFilters(): [CatalogFilterState, (next: CatalogFilterSt
   return [state, update];
 }
 
-/** Case-insensitive match on the item's names, description, and plugin. */
+/** Case-insensitive match on the item's names, description, plugin, and project. */
 function matchesQuery(item: CatalogItem, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return [item.displayName, item.invocationName, item.description, item.plugin?.name ?? ''].some((text) =>
+  const origin = [item.plugin?.name ?? '', item.project?.name ?? ''];
+  return [item.displayName, item.invocationName, item.description, ...origin].some((text) =>
     text.toLowerCase().includes(needle),
   );
 }
@@ -76,13 +86,18 @@ function countBy<K>(items: CatalogItem[], key: (item: CatalogItem) => K): Map<K,
   return counts;
 }
 
+/** Whether an item can be used in the given project (every item can when none is chosen). */
+function availableIn(item: CatalogItem, project: string): boolean {
+  return !project || item.scope !== 'project' || item.project?.path === project;
+}
+
 /**
- * Applies the search, then the type and source filters. Each group's counts
- * reflect the search and the *other* group, so a chip's count is what you'd
- * see by selecting it.
+ * Applies the project filter and search, then the type and source filters.
+ * Each chip group's counts reflect everything except that group, so a chip's
+ * count is what you'd see by selecting it.
  */
-export function filterCatalog(items: CatalogItem[], { types, sources, query }: CatalogFilterState) {
-  const searched = items.filter((item) => matchesQuery(item, query));
+export function filterCatalog(items: CatalogItem[], { types, sources, project, query }: CatalogFilterState) {
+  const searched = items.filter((item) => availableIn(item, project) && matchesQuery(item, query));
   const typeOk = (item: CatalogItem) => types.size === 0 || types.has(item.type);
   const sourceOk = (item: CatalogItem) => sources.size === 0 || sources.has(item.scope);
 
@@ -107,6 +122,7 @@ export function CatalogFilters({
   counts,
   sourceCounts,
   availableSources,
+  projects,
   onChange,
 }: {
   state: CatalogFilterState;
@@ -115,6 +131,8 @@ export function CatalogFilters({
   /** Items per source after the search and type filter are applied. */
   sourceCounts: Map<ItemScope, number>;
   availableSources: ItemScope[];
+  /** Projects to offer in the "available in" picker. */
+  projects: KnownProject[];
   onChange: (next: CatalogFilterState) => void;
 }) {
   return (
@@ -141,6 +159,25 @@ export function CatalogFilters({
           </button>
         ))}
       </div>
+      {(projects.length > 0 || state.project) && (
+        <select
+          className="catalog-project"
+          aria-label="Show items available in a project"
+          value={state.project}
+          onChange={(event) => onChange({ ...state, project: event.target.value })}
+        >
+          <option value="">All projects</option>
+          {/* Keep a linked project selectable even if it's no longer discovered. */}
+          {state.project && !projects.some((p) => p.path === state.project) && (
+            <option value={state.project}>{state.project}</option>
+          )}
+          {projects.map((p) => (
+            <option key={p.path} value={p.path} title={p.path}>
+              Available in {p.name}
+            </option>
+          ))}
+        </select>
+      )}
       {availableSources.length > 0 && (
         <div className="filter-chips" role="group" aria-label="Filter by source">
           {availableSources.map((source) => (
