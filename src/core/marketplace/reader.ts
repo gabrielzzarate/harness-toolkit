@@ -331,6 +331,33 @@ export function withTeamMarketplace(scan: CatalogScan, read: MarketplaceRead | u
   return { items: [...tagged, ...notInstalled].sort(compareItems), warnings: [...scan.warnings, ...read.warnings] };
 }
 
+// ---- Plugin categories (#30) -----------------------------------------------
+
+/**
+ * Every registered marketplace's plugin categories, from each manifest's
+ * `plugins[].category`, keyed `<plugin>@<marketplace>`. The Categorizer
+ * falls back to them for plugin and team items. Unreadable manifests are
+ * skipped silently: categories are a hint, and `readMarketplace` already
+ * reports problems with the team marketplace.
+ */
+export async function readPluginCategories(knownMarketplacesFile: string): Promise<Map<string, string>> {
+  const categories = new Map<string, string>();
+  const { marketplaces } = await listMarketplaces(knownMarketplacesFile);
+  await Promise.all(
+    marketplaces.map(async ({ name, dir }) => {
+      const manifest = await readJson(join(dir, '.claude-plugin', 'marketplace.json'));
+      if (manifest.status !== 'ok' || !isRecord(manifest.value) || !Array.isArray(manifest.value.plugins)) return;
+      for (const plugin of manifest.value.plugins) {
+        if (!isRecord(plugin)) continue;
+        const pluginName = nonEmptyString(plugin.name);
+        const category = nonEmptyString(plugin.category);
+        if (pluginName && category) categories.set(`${pluginName}@${name}`, category);
+      }
+    }),
+  );
+  return categories;
+}
+
 /** The reader's result without item contents, for the settings API. */
 export function summarize(read: MarketplaceRead): TeamMarketplaceSummary {
   if (read.status === 'not-added') return read;
