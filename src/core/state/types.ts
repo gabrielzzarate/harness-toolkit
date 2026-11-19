@@ -3,7 +3,12 @@ import type { ItemScope, ItemType } from '../catalog/types.js';
 /** The schema version this build reads and writes. */
 export const STATE_VERSION = 1;
 
-/** ID of the section new favorites land in when no section is chosen. */
+/**
+ * ID of the section new favorites land in when no section is chosen. It can
+ * be renamed and reordered like any section (the ID stays `default`), and
+ * deleted only while empty; favoriting without a section recreates it.
+ * Favorites of a deleted section move here.
+ */
 export const DEFAULT_SECTION_ID = 'default';
 export const DEFAULT_SECTION_NAME = 'Favorites';
 

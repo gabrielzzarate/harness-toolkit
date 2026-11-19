@@ -4,6 +4,7 @@ import {
   DEFAULT_SECTION_NAME,
   STATE_VERSION,
   type ItemSnapshot,
+  type Section,
   type State,
 } from './types.js';
 
@@ -30,26 +31,36 @@ export function snapshotOf(item: CatalogItem): ItemSnapshot {
 }
 
 /**
- * Favorites an item, appending it to the default section (created if
- * needed). Favoriting an item that is already a favorite is a no-op.
+ * Favorites an item, appending it to `sectionId` (default: the default
+ * section, created if needed).
+ *
+ * Favoriting an item that is already a favorite is a no-op, unless a section
+ * is given and the item is in a different one: then it moves to the end of
+ * that section. Throws `StateOperationError('not-found')` for an unknown
+ * section other than the default, which is always (re)created on demand.
  */
 export function addFavorite(
   state: State,
   id: string,
   snapshot: ItemSnapshot,
   now: Date = new Date(),
+  sectionId?: string,
 ): State {
-  if (state.favorites[id]) return state;
+  const target = sectionId ?? DEFAULT_SECTION_ID;
 
-  const hasDefault = state.sections.some((section) => section.id === DEFAULT_SECTION_ID);
-  const sections = hasDefault
-    ? state.sections
-    : [...state.sections, { id: DEFAULT_SECTION_ID, name: DEFAULT_SECTION_NAME, itemIds: [] }];
+  if (state.favorites[id]) {
+    if (sectionId === undefined || sectionOf(state, id)?.id === target) return state;
+    const withTarget = target === DEFAULT_SECTION_ID ? withDefaultSection(state) : state;
+    return moveFavorite(withTarget, id, target);
+  }
+
+  const withTarget = target === DEFAULT_SECTION_ID ? withDefaultSection(state) : state;
+  requireSection(withTarget, target);
 
   return {
-    ...state,
-    sections: sections.map((section) =>
-      section.id === DEFAULT_SECTION_ID ? { ...section, itemIds: [...section.itemIds, id] } : section,
+    ...withTarget,
+    sections: withTarget.sections.map((section) =>
+      section.id === target ? { ...section, itemIds: [...section.itemIds, id] } : section,
     ),
     favorites: { ...state.favorites, [id]: { addedAt: now.toISOString(), snapshot: { ...snapshot } } },
   };
@@ -107,4 +118,184 @@ function sameSnapshot(a: ItemSnapshot, b: ItemSnapshot): boolean {
     a.invocationName === b.invocationName &&
     a.description === b.description
   );
+}
+
+/**
+ * Why a section or move operation was refused:
+ * - `not-found`: an unknown section or favorite ID
+ * - `invalid`: a bad argument, such as a blank section name
+ * - `conflict`: the operation would lose track of favorites (deleting the
+ *   default section while it still holds some)
+ */
+export type StateOperationErrorCode = 'not-found' | 'invalid' | 'conflict';
+
+/** Thrown by operations whose arguments don't fit the state. */
+export class StateOperationError extends Error {
+  constructor(
+    readonly code: StateOperationErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'StateOperationError';
+  }
+}
+
+/**
+ * Adds an empty section named `name` (trimmed) at the end of the list. Its
+ * ID is a slug of the name made unique (`planning`, `planning-2`, ...) and
+ * never `default`; renaming a section keeps its ID. Use `nextSectionId` to
+ * learn the ID beforehand. Throws `invalid` for a blank name.
+ */
+export function createSection(state: State, name: string): State {
+  const trimmed = validName(name);
+  return {
+    ...state,
+    sections: [...state.sections, { id: uniqueSectionId(state, trimmed), name: trimmed, itemIds: [] }],
+  };
+}
+
+/** The ID `createSection(state, name)` would give its new section. */
+export function nextSectionId(state: State, name: string): string {
+  return uniqueSectionId(state, validName(name));
+}
+
+/**
+ * Renames a section, the default one included (its ID stays `default`, so
+ * new favorites keep landing in it). Throws `not-found` for an unknown
+ * section and `invalid` for a blank name.
+ */
+export function renameSection(state: State, sectionId: string, name: string): State {
+  const trimmed = validName(name);
+  const section = requireSection(state, sectionId);
+  if (section.name === trimmed) return state;
+  return {
+    ...state,
+    sections: state.sections.map((s) => (s.id === sectionId ? { ...s, name: trimmed } : s)),
+  };
+}
+
+/**
+ * Moves a section to `position` in the section list (0 = first). Positions
+ * past either end are clamped. Throws `not-found` for an unknown section.
+ */
+export function moveSection(state: State, sectionId: string, position: number): State {
+  const from = state.sections.findIndex((s) => s.id === sectionId);
+  if (from === -1) throw notFoundSection(sectionId);
+  const to = clamp(position, 0, state.sections.length - 1);
+  if (to === from) return state;
+  return { ...state, sections: arrayMove(state.sections, from, to) };
+}
+
+/**
+ * Deletes a section. Its favorites are never dropped: they move, in order, to
+ * the end of the default section, which is recreated at the end of the list
+ * if it had been deleted.
+ *
+ * The default section itself can be deleted only while empty (`conflict`
+ * otherwise), since there is no obvious other home for its favorites.
+ * Favoriting an item without choosing a section recreates it. Throws
+ * `not-found` for an unknown section.
+ */
+export function deleteSection(state: State, sectionId: string): State {
+  const section = requireSection(state, sectionId);
+  if (sectionId === DEFAULT_SECTION_ID && section.itemIds.length > 0) {
+    throw new StateOperationError(
+      'conflict',
+      `The default section still holds ${section.itemIds.length} favorite(s); move or remove them first`,
+    );
+  }
+
+  const remaining: State = { ...state, sections: state.sections.filter((s) => s.id !== sectionId) };
+  if (section.itemIds.length === 0) return remaining;
+
+  const withDefault = withDefaultSection(remaining);
+  return {
+    ...withDefault,
+    sections: withDefault.sections.map((s) =>
+      s.id === DEFAULT_SECTION_ID ? { ...s, itemIds: [...s.itemIds, ...section.itemIds] } : s,
+    ),
+  };
+}
+
+/**
+ * Moves a favorite to `position` in section `sectionId`, which may be the
+ * section it's already in. `position` is the index the favorite ends up at,
+ * clamped to the section's bounds; omitting it appends. Throws `not-found`
+ * for an unknown favorite or section.
+ */
+export function moveFavorite(state: State, itemId: string, sectionId: string, position?: number): State {
+  const from = sectionOf(state, itemId);
+  if (!from || !state.favorites[itemId]) {
+    throw new StateOperationError('not-found', `${itemId} is not a favorite`);
+  }
+  const target = requireSection(state, sectionId);
+
+  const targetIds = target.itemIds.filter((id) => id !== itemId);
+  const to = position === undefined ? targetIds.length : clamp(position, 0, targetIds.length);
+  if (from.id === sectionId && from.itemIds.indexOf(itemId) === to) return state;
+  targetIds.splice(to, 0, itemId);
+
+  return {
+    ...state,
+    sections: state.sections.map((s) => {
+      if (s.id === sectionId) return { ...s, itemIds: targetIds };
+      if (s.id === from.id) return { ...s, itemIds: s.itemIds.filter((id) => id !== itemId) };
+      return s;
+    }),
+  };
+}
+
+function sectionOf(state: State, itemId: string): Section | undefined {
+  return state.sections.find((s) => s.itemIds.includes(itemId));
+}
+
+function requireSection(state: State, sectionId: string): Section {
+  const section = state.sections.find((s) => s.id === sectionId);
+  if (!section) throw notFoundSection(sectionId);
+  return section;
+}
+
+function notFoundSection(sectionId: string): StateOperationError {
+  return new StateOperationError('not-found', `No section with ID ${sectionId}`);
+}
+
+function withDefaultSection(state: State): State {
+  if (state.sections.some((s) => s.id === DEFAULT_SECTION_ID)) return state;
+  return {
+    ...state,
+    sections: [...state.sections, { id: DEFAULT_SECTION_ID, name: DEFAULT_SECTION_NAME, itemIds: [] }],
+  };
+}
+
+function validName(name: unknown): string {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) throw new StateOperationError('invalid', 'Section name must not be blank');
+  return trimmed;
+}
+
+function uniqueSectionId(state: State, name: string): string {
+  const base =
+    name
+      .normalize('NFKD')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'section';
+  const taken = new Set([DEFAULT_SECTION_ID, ...state.sections.map((s) => s.id)]);
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+/** Clamps to [min, max]; fractions truncate, NaN counts as min. */
+function clamp(value: number, min: number, max: number): number {
+  const n = Number.isNaN(value) ? min : Number.isFinite(value) ? Math.trunc(value) : value;
+  return Math.min(max, Math.max(min, n));
+}
+
+function arrayMove<T>(list: readonly T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved as T);
+  return next;
 }

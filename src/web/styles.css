@@ -665,3 +665,191 @@ body {
   color: inherit;
   cursor: pointer;
 }
+
+/* Dashboard sections and drag-and-drop (#6) */
+
+.dashboard-section {
+  position: relative;
+}
+
+.dashboard-section.is-dragging {
+  opacity: 0.4;
+}
+
+.dashboard-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin-bottom: 10px;
+}
+
+.dashboard-section-header .dashboard-section-name {
+  margin: 0;
+}
+
+.dashboard-section-count {
+  font-size: 0.75rem;
+}
+
+.section-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.dashboard-section-header:hover .section-actions,
+.section-actions:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .section-actions {
+    opacity: 1;
+  }
+}
+
+.section-action {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.section-action:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.section-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.section-action.danger:hover:not(:disabled) {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.section-action.primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.section-action:focus-visible,
+.drag-handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.section-rename,
+.add-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-rename input,
+.add-section input,
+.favorite-control select {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.add-section {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.add-section input {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+
+.drag-handle {
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 2px 3px;
+  margin-left: -4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.drag-handle:hover {
+  color: var(--text);
+}
+
+.dashboard-cards {
+  border-radius: var(--radius);
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 120ms;
+}
+
+.dashboard-cards.is-over {
+  outline-color: var(--accent);
+}
+
+.dashboard-drop-hint {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.dashboard .catalog-grid > li.is-dragging {
+  opacity: 0.35;
+}
+
+.dashboard-card.is-overlay {
+  cursor: grabbing;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.dashboard-section-overlay {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  cursor: grabbing;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.favorite-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.favorite-control label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
