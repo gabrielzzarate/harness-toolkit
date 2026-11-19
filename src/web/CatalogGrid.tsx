@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem } from '../core/catalog/types.js';
 import { CatalogFilters, filterCatalog, useCatalogFilters } from './CatalogFilters.js';
+import { StarButton } from './StarButton.js';
 
 export function CatalogGrid({ items }: { items: CatalogItem[] }) {
   const [filters, setFilters] = useCatalogFilters();
@@ -40,6 +41,7 @@ function CatalogCard({ item }: { item: CatalogItem }) {
           </Link>
         </h2>
         <span className="badge">{item.type}</span>
+        <StarButton id={item.id} name={item.displayName} />
       </header>
       {item.displayName !== item.invocationName && (
         <p className="card-path muted">{item.displayName}</p>

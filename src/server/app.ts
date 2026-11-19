@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { scanCatalog } from '../core/catalog/scanner.js';
 import type { CatalogResponse } from '../core/catalog/types.js';
+import { favoriteRoutes } from './favorites.js';
 import { serveSpa } from './static.js';
 
 export interface AppOptions {
@@ -8,10 +9,12 @@ export interface AppOptions {
   claudeDir: string;
   /** Directory holding the built SPA. Omit in dev, where Vite serves the UI. */
   webRoot?: string;
+  /** Path of the personal state file (favorites, sections). */
+  statePath: string;
 }
 
 /** Builds the HTTP app: a JSON API under /api plus the built SPA. */
-export function createApp({ claudeDir, webRoot }: AppOptions): Hono {
+export function createApp({ claudeDir, webRoot, statePath }: AppOptions): Hono {
   const app = new Hono();
 
   // Scans on every request for now. Live updates (#12) will cache the scan
@@ -30,6 +33,8 @@ export function createApp({ claudeDir, webRoot }: AppOptions): Hono {
     if (!item) return c.json({ error: `No catalog item with ID ${id}` }, 404);
     return c.json(item);
   });
+
+  app.route('/', favoriteRoutes({ statePath, scan: () => scanCatalog({ userDir: claudeDir }) }));
 
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 
