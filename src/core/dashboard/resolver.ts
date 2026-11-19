@@ -14,6 +14,8 @@ export interface DashboardCard {
   description: string;
   /** What to type in Claude Code, e.g. `/grill-me`. Absent for workflows. */
   trigger?: string;
+  /** For a workflow in the catalog: how many steps it has (#14). */
+  stepCount?: number;
   /**
    * True when the item is no longer in the catalog (a ghost card). The
    * card's fields then come from the last-known snapshot in the state file,
@@ -73,7 +75,7 @@ export function resolveDashboard(
     name: section.name,
     cards: section.itemIds.map((id) => {
       const item = byId.get(id);
-      if (item) return toCard(id, item);
+      if (item) return { ...toCard(id, item), ...(item.workflow && { stepCount: item.workflow.steps.length }) };
       const snapshot = state.favorites[id]?.snapshot ?? unknownSnapshot(id);
       return { ...toCard(id, snapshot), missing: true, unavailable: unavailable(id, snapshot, options) };
     }),

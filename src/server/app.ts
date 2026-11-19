@@ -6,6 +6,7 @@ import { discoverProjects, readHistory, usageFromHistory } from '../core/history
 import type { KnownProject, ProjectsResponse, UsageResponse } from '../core/history/types.js';
 import { marketplaceFiles, readMarketplace, withTeamMarketplace } from '../core/marketplace/reader.js';
 import { createStateStore } from '../core/state/store.js';
+import { readTeamWorkflows, withWorkflows } from '../core/workflows/reader.js';
 import { createEventHub, eventStream } from './events.js';
 import { favoriteRoutes } from './favorites.js';
 import { createLiveCatalog } from './live-catalog.js';
@@ -60,7 +61,8 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile, watch = 
   const scan = async (): Promise<CatalogScan> => {
     const projectDirs = (await knownProjects()).map((project) => project.path);
     const [catalog, team] = await Promise.all([scanCatalogWithWarnings({ ...roots, projectDirs }), readTeam()]);
-    return withTeamMarketplace(catalog, team);
+    // Team workflows (#14) resolve their steps against everything, team items included.
+    return withWorkflows(withTeamMarketplace(catalog, team), await readTeamWorkflows(team));
   };
 
   // The latest scan, kept in memory and rescanned when ~/.claude changes (#12).

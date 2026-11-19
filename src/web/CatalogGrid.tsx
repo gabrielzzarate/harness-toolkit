@@ -5,6 +5,7 @@ import type { KnownProject } from '../core/history/types.js';
 import { CatalogFilters, filterCatalog, useCatalogFilters } from './CatalogFilters.js';
 import { StarButton } from './StarButton.js';
 import { TeamCardStatus } from './TeamMarketplace.js';
+import { WorkflowCardSummary } from './Workflows.js';
 
 export function CatalogGrid({ items, projects = [] }: { items: CatalogItem[]; projects?: KnownProject[] }) {
   const [filters, setFilters] = useCatalogFilters();
@@ -55,7 +56,9 @@ function CatalogCard({ item }: { item: CatalogItem }) {
       </header>
       <OriginLabel item={item} />
       <TeamCardStatus item={item} />
-      {item.displayName !== item.invocationName && !item.invocationName.endsWith(`:${item.displayName}`) && (
+      <WorkflowCardSummary item={item} />
+      {item.type !== 'workflow' &&
+        item.displayName !== item.invocationName && !item.invocationName.endsWith(`:${item.displayName}`) && (
         <p className="card-path muted">{item.displayName}</p>
       )}
       <p className={item.description ? 'card-description' : 'card-description muted'}>

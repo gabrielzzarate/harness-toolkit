@@ -33,6 +33,7 @@ import { CopyButton } from './CopyButton.js';
 import { useFavorites } from './favorites.js';
 import { StarButton } from './StarButton.js';
 import { SuggestedFavorites } from './SuggestedFavorites.js';
+import { itemPath, stepCountLabel } from './Workflows.js';
 
 export function DashboardPage() {
   const { load } = useFavorites();
@@ -473,6 +474,11 @@ function DashboardCard({ card, handle, overlay }: { card: Card; handle?: ReactNo
           <code>{card.trigger}</code>
           <CopyButton text={card.trigger} />
         </div>
+      )}
+      {card.stepCount !== undefined && (
+        <Link to={itemPath(card.id)} className="dashboard-card-steps">
+          {stepCountLabel(card.stepCount)} →
+        </Link>
       )}
     </article>
   );

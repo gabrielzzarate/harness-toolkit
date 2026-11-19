@@ -199,6 +199,23 @@ describe('resolveDashboard', () => {
 
     expect(card?.trigger).toBeUndefined();
   });
+
+  it('counts a workflow’s steps', () => {
+    const flow = item('workflow:team/plan', {
+      type: 'workflow',
+      scope: 'team',
+      workflow: {
+        steps: [
+          { use: '/a', status: 'not-found' },
+          { use: '/b', status: 'not-found' },
+        ],
+      },
+    });
+    const grill = item('skill:user/grill-me');
+    const cards = resolveDashboard(favoriting(flow, grill), [flow, grill]).sections[0]?.cards;
+
+    expect(cards?.map((card) => card.stepCount)).toEqual([2, undefined]);
+  });
 });
 
 describe('ghost cards', () => {

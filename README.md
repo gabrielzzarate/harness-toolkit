@@ -28,6 +28,56 @@ From a clone, `npm start` builds on first run, then serves on `http://127.0.0.1:
 | `CLAUDE_CONFIG_DIR` | Claude config dir to scan (default `~/.claude`) |
 | `HARNESS_TOOLKIT_STATE` | State file path (default `$XDG_CONFIG_HOME/harness-toolkit/state.json`, falling back to `~/.config/...`) |
 
+## Team workflows
+
+A workflow is a recipe that chains several skills, commands, and agents. Team workflows live in your team marketplace repo, in a `workflows/` folder at its root, one markdown file per workflow:
+
+```
+your-team-marketplace/
+├── .claude-plugin/marketplace.json
+├── plugins/…
+└── workflows/
+    ├── plan-to-issues.md
+    └── ship-a-fix.md
+```
+
+harness-toolkit reads them from Claude Code's local copy of the marketplace, so teammates see a new workflow after `/plugin marketplace update <name>`. Each file becomes the catalog item `workflow:team/<file name without .md>`. A `README.md` in the folder is ignored, as are non-markdown files.
+
+```markdown
+---
+title: Plan to issues
+description: Turn a rough idea into a PRD and grabbable issues.
+steps:
+  - use: /grill-me
+    notes: Stress-test the idea first. Keep going until the open questions are gone.
+  - use: /to-prd
+  - use: "@agent-reviewer"
+    notes: Ask for a review of the PRD before splitting it up.
+  - /to-issues
+---
+
+Use this when an idea is still fuzzy and you want it on the tracker as
+independently grabbable issues by the end of the session.
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | Shown as the workflow's name. Falls back to the file name. |
+| `description` | no | One line, shown on cards and in search. |
+| `steps` | yes | The ordered steps. Each is `{ use, notes }`, or just the `use` reference as a string. |
+| `steps[].use` | yes | The item the step uses (see below). |
+| `steps[].notes` | no | Markdown shown under the step: what to do, what to pass, what to look for. |
+| body | no | Markdown after the frontmatter: when and why to use the workflow. |
+
+**Step references.** Write what you'd type in Claude Code, so the same file works for every teammate whatever they have installed:
+
+- `/name` for a skill or command: a user item, a plugin item, or a team marketplace item (`/to-prd`). Anything after the name, like arguments, is kept in the copy button's text but ignored for matching.
+- `/plugin:name` for one plugin's item exactly (`/mattpocock-skills:grilling`).
+- `@agent-name` for an agent. Quote it in YAML: `"@agent-reviewer"`.
+- A full catalog item ID when you need to be precise (`skill:plugin/mattpocock-skills:grilling`). A plugin or team ID matches the same item whether or not it's installed.
+
+Names resolve the way Claude Code does (a user item beats a plugin item of the same name; a bare name two plugins share needs its `plugin:` prefix). A step is **available** when it resolves to something you have installed, **not installed** when only your team marketplace has it (the step shows the install command), and **not found** when nothing matches. Problems in a file (malformed frontmatter, a step without `use`) show as warnings on its detail page; the workflow is still listed.
+
 ## Development
 
 ```sh
