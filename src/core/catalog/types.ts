@@ -27,6 +27,19 @@ export interface CatalogItem {
   sourcePath: string;
   /** Problems found while parsing. An empty array means the file was clean. */
   warnings: string[];
+  /** Set when `scope` is `plugin`: which plugin provides the item. */
+  plugin?: PluginOrigin;
+}
+
+/** The plugin a `plugin`-scoped item comes from. */
+export interface PluginOrigin {
+  /** The plugin's namespace, the part before `:` in the invocation name. */
+  name: string;
+  /** The marketplace it was installed from, e.g. `claude-plugins-official`. */
+  marketplace: string;
+  version?: string;
+  /** False when the plugin is installed but switched off in Claude Code's settings. */
+  enabled: boolean;
 }
 
 /** Response body of `GET /api/catalog`. */
@@ -34,4 +47,9 @@ export interface CatalogResponse {
   items: CatalogItem[];
   /** ISO timestamp of when the scan ran. */
   scannedAt: string;
+  /**
+   * Problems with a whole source rather than one item, e.g. a missing or
+   * malformed plugin registry. Optional so older clients and fixtures still fit.
+   */
+  warnings?: string[];
 }

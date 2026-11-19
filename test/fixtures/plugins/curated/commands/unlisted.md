@@ -1,0 +1,3 @@
+---
+description: Unregistered command.
+---

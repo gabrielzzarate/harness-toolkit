@@ -665,3 +665,38 @@ body {
   color: inherit;
   cursor: pointer;
 }
+
+/* ---- Plugin origin, source filter, scan warnings (#8) ---- */
+
+.card-origin {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.card-origin-kind {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+}
+
+.card-origin-disabled {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.7rem;
+}
+
+.catalog-warnings {
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+}
+
+.catalog-warnings summary {
+  cursor: pointer;
+}
+
+.catalog-warnings ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
