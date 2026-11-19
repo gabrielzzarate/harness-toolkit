@@ -9,7 +9,10 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    // Vite's default "localhost" can bind only [::1], which browsers resolving to 127.0.0.1 can't reach.
+    host: '127.0.0.1',
     // In dev, the API runs separately (npm run dev:server).
-    proxy: { '/api': 'http://127.0.0.1:4318' },
+    // The trailing slash keeps the module src/web/api.ts from matching.
+    proxy: { '/api/': 'http://127.0.0.1:4318' },
   },
 });
