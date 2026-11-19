@@ -51,3 +51,46 @@ export async function rescanProjects(): Promise<ProjectsResponse> {
   if (!res.ok) throw new Error(`Project rescan failed (${res.status})`);
   return res.json() as Promise<ProjectsResponse>;
 }
+
+// ---- Sections and moves (#6) ----
+
+/** Sends a dashboard mutation; rejects with the server's error message. */
+async function mutateDashboard(method: string, path: string, body?: unknown): Promise<Dashboard> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .then((json: { error?: string }) => json.error)
+      .catch(() => undefined);
+    throw new Error(error ?? `Request failed (${res.status})`);
+  }
+  return res.json() as Promise<Dashboard>;
+}
+
+/** Favorites an item into a section, or moves an existing favorite to the end of it. */
+export function favoriteInto(id: string, sectionId: string): Promise<Dashboard> {
+  return mutateDashboard('PUT', `/api/favorites/${encodeURIComponent(id)}`, { sectionId });
+}
+
+/** Moves a favorite to `position` (0-based) in a section. */
+export function moveFavorite(id: string, sectionId: string, position?: number): Promise<Dashboard> {
+  return mutateDashboard('PATCH', `/api/favorites/${encodeURIComponent(id)}`, { sectionId, position });
+}
+
+export function createSection(name: string): Promise<Dashboard> {
+  return mutateDashboard('POST', '/api/sections', { name });
+}
+
+/** Renames and/or moves a section to `position` (0-based). */
+export function updateSection(id: string, change: { name?: string; position?: number }): Promise<Dashboard> {
+  return mutateDashboard('PATCH', `/api/sections/${encodeURIComponent(id)}`, change);
+}
+
+/** Deletes a section; its favorites move to the default section. */
+export function deleteSection(id: string): Promise<Dashboard> {
+  return mutateDashboard('DELETE', `/api/sections/${encodeURIComponent(id)}`);
+}

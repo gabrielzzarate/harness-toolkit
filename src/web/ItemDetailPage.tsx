@@ -4,6 +4,7 @@ import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem, ItemScope, PluginOrigin } from '../core/catalog/types.js';
 import { fetchItem, ItemNotFoundError } from './api.js';
 import { CopyButton } from './CopyButton.js';
+import { FavoriteControl } from './FavoriteControl.js';
 import { Markdown } from './Markdown.js';
 
 type ItemLoad =
@@ -81,6 +82,7 @@ function ItemDetail({ item }: { item: CatalogItem }) {
           <span className="badge">{item.type}</span>
         </div>
         {item.description && <p className="detail-description">{item.description}</p>}
+        <FavoriteControl id={item.id} name={item.displayName} />
       </header>
 
       {trigger && (
