@@ -29,6 +29,16 @@ export interface CatalogItem {
   warnings: string[];
   /** Set when `scope` is `plugin`: which plugin provides the item. */
   plugin?: PluginOrigin;
+  /** Set when `scope` is `project`: which project's `.claude/` folder holds the item. */
+  project?: ProjectOrigin;
+}
+
+/** The project a `project`-scoped item comes from. */
+export interface ProjectOrigin {
+  /** Absolute path of the project folder (the one containing `.claude/`). */
+  path: string;
+  /** The folder name, for display. */
+  name: string;
 }
 
 /** The plugin a `plugin`-scoped item comes from. */

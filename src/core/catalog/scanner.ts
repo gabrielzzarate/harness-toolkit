@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseFrontmatter, stringField, type ParsedMarkdown } from './frontmatter.js';
-import type { CatalogItem, ItemScope, ItemType, PluginOrigin } from './types.js';
+import type { CatalogItem, ItemScope, ItemType, PluginOrigin, ProjectOrigin } from './types.js';
 
 /**
  * The directories and files the scanner is allowed to read. It never looks
@@ -19,6 +19,13 @@ export interface ScanRoots {
    * Code exposes them as the `anthropic-skills` plugin.
    */
   syncedSkillsDir?: string;
+  /**
+   * Project folders (not their `.claude/`). Each project's
+   * `.claude/{skills,commands,agents}` is scanned; missing folders yield
+   * nothing. A project whose `.claude/` is the user dir (your home folder)
+   * is skipped, since those items are already listed as user items.
+   */
+  projectDirs?: string[];
 }
 
 export interface PluginRoots {
@@ -64,6 +71,7 @@ export async function scanCatalogWithWarnings(roots: ScanRoots): Promise<Catalog
     roots.userDir ? scanConfigDir(roots.userDir, USER_ORIGIN) : [],
     roots.plugins ? scanPlugins(roots.plugins, warn) : [],
     roots.syncedSkillsDir ? scanSyncedSkills(roots.syncedSkillsDir, warn) : [],
+    roots.projectDirs ? scanProjects(roots.projectDirs, roots.userDir) : [],
   ]);
 
   // IDs must be unique: favorites and usage key on them. Two plugins with the
@@ -92,6 +100,7 @@ interface Origin {
   /** Prepended to the invocation name, e.g. `vercel:`. Empty for user items. */
   namespace: string;
   plugin?: PluginOrigin;
+  project?: ProjectOrigin;
 }
 
 const USER_ORIGIN: Origin = { scope: 'user', idPrefix: 'user/', namespace: '' };
@@ -132,6 +141,7 @@ function makeItem(
     sourcePath,
     warnings: parsed.warnings,
     ...(origin.plugin && { plugin: origin.plugin }),
+    ...(origin.project && { project: origin.project }),
   };
 }
 
@@ -166,7 +176,7 @@ async function scanSkillFolder(
 ): Promise<CatalogItem | undefined> {
   const skillFile = join(folder, SKILL_FILE);
   if ((await kindOf(skillFile)) !== 'file') return undefined;
-  const parsed = parseFrontmatter(await readFile(skillFile, 'utf8'));
+  const parsed = await readMarkdown(skillFile);
   const name = stringField(parsed.frontmatter, 'name') ?? key;
   const description = stringField(parsed.frontmatter, 'description') ?? fallbackDescription;
   return makeItem('skill', origin, key, name, parsed, skillFile, description);
@@ -191,7 +201,7 @@ async function scanCommandsDir(commandsDir: string, origin: Origin): Promise<Cat
  * Without a `description`, the first line of prose stands in, as in Claude Code.
  */
 async function scanCommandFile(path: string, relativeName: string, origin: Origin): Promise<CatalogItem> {
-  const parsed = parseFrontmatter(await readFile(path, 'utf8'));
+  const parsed = await readMarkdown(path);
   parsed.warnings = parsed.warnings.filter((w) => w !== 'Missing frontmatter');
   const description = stringField(parsed.frontmatter, 'description') ?? firstProseLine(parsed.body);
   const item = makeItem('command', origin, relativeName, basename(relativeName), parsed, path, description);
@@ -213,11 +223,25 @@ async function scanAgentsDir(agentsDir: string, origin: Origin): Promise<Catalog
 
 /** The ID keys on the file name; Claude Code addresses the agent by its frontmatter `name`. */
 async function scanAgentFile(agentFile: string, origin: Origin): Promise<CatalogItem> {
-  const parsed = parseFrontmatter(await readFile(agentFile, 'utf8'));
+  const parsed = await readMarkdown(agentFile);
   const fileName = basename(agentFile).replace(MARKDOWN, '');
   const name = stringField(parsed.frontmatter, 'name') ?? fileName;
   const description = stringField(parsed.frontmatter, 'description') ?? '';
   return makeItem('agent', origin, fileName, name, parsed, agentFile, description);
+}
+
+/**
+ * Reads and parses a markdown file. A file that exists but can't be read
+ * (permissions, a cloud-synced file not on disk) still becomes an item, with
+ * a warning, so one bad file can't fail the whole scan.
+ */
+async function readMarkdown(path: string): Promise<ParsedMarkdown> {
+  try {
+    return parseFrontmatter(await readFile(path, 'utf8'));
+  } catch (err) {
+    const reason = (err as NodeJS.ErrnoException).code ?? (err instanceof Error ? err.message : String(err));
+    return { frontmatter: {}, body: '', warnings: [`Could not read file: ${reason}`] };
+  }
 }
 
 /** The first line of body text that isn't blank or a heading. */
@@ -356,6 +380,28 @@ async function readEnabledPlugins(settingsFile: string, warn: Warn): Promise<Rec
   }
   if (settings.status !== 'ok' || !isRecord(settings.value)) return {};
   return isRecord(settings.value.enabledPlugins) ? settings.value.enabledPlugins : {};
+}
+
+// ---- Projects ---------------------------------------------------------------
+
+/**
+ * Project items get IDs like `skill:project/<project-path>/<name>` and are
+ * invoked by their plain name, as Claude Code does inside that project.
+ */
+async function scanProjects(projectDirs: string[], userDir: string | undefined): Promise<CatalogItem[]> {
+  const userReal = userDir ? await realpath(userDir).catch(() => resolve(userDir)) : undefined;
+  const unique = [...new Set(projectDirs.map((dir) => resolve(dir)))];
+
+  const groups = await Promise.all(
+    unique.map(async (path) => {
+      const configDir = join(path, '.claude');
+      const real = await realpath(configDir).catch(() => undefined);
+      if (!real || real === userReal) return [];
+      const project: ProjectOrigin = { path, name: basename(path) || path };
+      return scanConfigDir(configDir, { scope: 'project', idPrefix: `project/${path}/`, namespace: '', project });
+    }),
+  );
+  return groups.flat();
 }
 
 // ---- Synced claude.ai skills ----------------------------------------------

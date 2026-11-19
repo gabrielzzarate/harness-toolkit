@@ -1,5 +1,6 @@
 import type { CatalogItem, CatalogResponse } from '../core/catalog/types.js';
 import type { Dashboard } from '../core/dashboard/resolver.js';
+import type { ProjectsResponse } from '../core/history/types.js';
 
 export async function fetchCatalog(signal?: AbortSignal): Promise<CatalogResponse> {
   const res = await fetch('/api/catalog', { signal });
@@ -35,4 +36,18 @@ export async function setFavorite(id: string, favorite: boolean): Promise<Dashbo
   });
   if (!res.ok) throw new Error(`Favorite request failed (${res.status})`);
   return res.json() as Promise<Dashboard>;
+}
+
+/** Projects discovered from prompt history (#9). */
+export async function fetchProjects(signal?: AbortSignal): Promise<ProjectsResponse> {
+  const res = await fetch('/api/projects', { signal });
+  if (!res.ok) throw new Error(`Projects request failed (${res.status})`);
+  return res.json() as Promise<ProjectsResponse>;
+}
+
+/** Re-reads prompt history for new or deleted projects (#9). */
+export async function rescanProjects(): Promise<ProjectsResponse> {
+  const res = await fetch('/api/projects/rescan', { method: 'POST' });
+  if (!res.ok) throw new Error(`Project rescan failed (${res.status})`);
+  return res.json() as Promise<ProjectsResponse>;
 }

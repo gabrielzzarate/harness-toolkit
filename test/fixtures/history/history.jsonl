@@ -1,0 +1,10 @@
+{"display":"/grill-me plan it","pastedContents":{},"timestamp":1000,"project":"/projects/alpha","sessionId":"s1"}
+{"display":"hello","pastedContents":{},"timestamp":3000,"project":"/projects/beta","sessionId":"s2"}
+not json at all
+{"display":"/deploy prod","pastedContents":{},"timestamp":2000,"project":"/projects/alpha/","sessionId":"s1"}
+["an","array"]
+{"pastedContents":{},"timestamp":4000,"project":"/projects/no-display"}
+{"display":"no project","timestamp":5000}
+{"display":"relative project","timestamp":6000,"project":"projects/relative"}
+{"display":"no timestamp","project":"/projects/untimed"}
+{"display":"truncated", "timestamp": 7000, "proj

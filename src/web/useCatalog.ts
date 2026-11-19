@@ -7,8 +7,11 @@ export type CatalogLoad =
   | { status: 'error'; message: string }
   | { status: 'ready'; catalog: CatalogResponse };
 
-/** Loads the full catalog once on mount. */
-export function useCatalog(): CatalogLoad {
+/**
+ * Loads the full catalog on mount, and again whenever `refreshKey` changes.
+ * A refresh keeps showing the current catalog until the new one arrives.
+ */
+export function useCatalog(refreshKey: unknown = 0): CatalogLoad {
   const [load, setLoad] = useState<CatalogLoad>({ status: 'loading' });
 
   useEffect(() => {
@@ -20,7 +23,7 @@ export function useCatalog(): CatalogLoad {
         setLoad({ status: 'error', message: err instanceof Error ? err.message : String(err) });
       });
     return () => controller.abort();
-  }, []);
+  }, [refreshKey]);
 
   return load;
 }
