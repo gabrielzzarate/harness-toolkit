@@ -51,4 +51,18 @@ export interface ItemSnapshot {
   displayName: string;
   invocationName: string;
   description: string;
+  // Origin details for a ghost card's reinstall hint. Optional: snapshots
+  // written before they existed lack them (they fill in the next time the
+  // item is in the catalog), and not every origin has them.
+  /** Absolute path of the item's file when last seen. */
+  sourcePath?: string;
+  /** For `plugin` scope: the plugin that provided the item. */
+  plugin?: SnapshotPlugin;
+}
+
+export interface SnapshotPlugin {
+  /** The plugin's namespace, the part before `:` in the invocation name. */
+  name: string;
+  /** The marketplace it was installed from, when known. */
+  marketplace?: string;
 }

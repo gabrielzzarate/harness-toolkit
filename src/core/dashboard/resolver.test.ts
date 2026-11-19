@@ -96,6 +96,10 @@ describe('resolveDashboard', () => {
         description: 'Ships it.',
         trigger: '/deploy',
         missing: true,
+        unavailable: {
+          origin: 'Your Claude config',
+          hint: 'Restore /claude/skills/deploy/SKILL.md to bring it back. If you renamed it, favorite the new name and remove this card.',
+        },
       },
       expect.objectContaining({ id: 'skill:user/kept', missing: false }),
     ]);
@@ -108,6 +112,54 @@ describe('resolveDashboard', () => {
 
     expect(resolveDashboard(state, []).sections[0]?.cards[0]?.missing).toBe(true);
     expect(resolveDashboard(state, [it1]).sections[0]?.cards[0]?.missing).toBe(false);
+  });
+
+  it('shows a reappeared item with its current data and no unavailable info', () => {
+    const before = item('skill:user/a', { description: 'Old' });
+    const state = favoriting(before);
+    const back = item('skill:user/a', { description: 'Back again', invocationName: 'a2' });
+
+    const card = resolveDashboard(state, [back]).sections[0]?.cards[0];
+
+    expect(card).toEqual({
+      id: 'skill:user/a',
+      type: 'skill',
+      scope: 'user',
+      displayName: 'a',
+      invocationName: 'a2',
+      description: 'Back again',
+      trigger: '/a2',
+      missing: false,
+    });
+  });
+
+  it('orders mixed ghost and normal cards as stored, across sections', () => {
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((n) => item(`skill:user/${n}`)) as [
+      CatalogItem,
+      CatalogItem,
+      CatalogItem,
+      CatalogItem,
+    ];
+    const base = favoriting(a, b, c, d);
+    const state: State = {
+      ...base,
+      sections: [
+        { id: 'work', name: 'Work', itemIds: ['skill:user/d', 'skill:user/a', 'skill:user/c'] },
+        { id: 'default', name: 'Favorites', itemIds: ['skill:user/b'] },
+      ],
+    };
+
+    const dashboard = resolveDashboard(state, [b, c]);
+
+    expect(dashboard.sections.map((s) => s.cards.map((card) => [card.id, card.missing]))).toEqual([
+      [
+        ['skill:user/d', true],
+        ['skill:user/a', true],
+        ['skill:user/c', false],
+      ],
+      [['skill:user/b', false]],
+    ]);
+    expect(dashboard.favoriteIds).toEqual(['skill:user/d', 'skill:user/a', 'skill:user/c', 'skill:user/b']);
   });
 
   it('preserves section and card order from the state, not the catalog', () => {
@@ -146,5 +198,142 @@ describe('resolveDashboard', () => {
     const card = resolveDashboard(favoriting(flow), [flow]).sections[0]?.cards[0];
 
     expect(card?.trigger).toBeUndefined();
+  });
+});
+
+describe('ghost cards', () => {
+  /** The only card of a dashboard where `favorite` was favorited and then disappeared. */
+  function ghostOf(favorite: CatalogItem, options?: Parameters<typeof resolveDashboard>[2]) {
+    return resolveDashboard(favoriting(favorite), [], options).sections[0]?.cards[0];
+  }
+
+  /** A state whose only favorite has the given (possibly hand-edited) snapshot. */
+  function ghostFromSnapshot(id: string, snapshot: Record<string, unknown> | undefined) {
+    const state = {
+      version: 1,
+      sections: [{ id: 'default', name: 'Favorites', itemIds: [id] }],
+      favorites: snapshot ? { [id]: { addedAt: NOW.toISOString(), snapshot } } : {},
+    } as unknown as State;
+    return resolveDashboard(state, []).sections[0]?.cards[0];
+  }
+
+  it('keeps the last-known name, type, and origin', () => {
+    const gone = item('agent:user/reviewer', {
+      type: 'agent',
+      displayName: 'Code Reviewer',
+      invocationName: 'reviewer',
+      description: 'Reviews\ncode.',
+    });
+
+    expect(ghostOf(gone)).toMatchObject({
+      id: 'agent:user/reviewer',
+      type: 'agent',
+      scope: 'user',
+      displayName: 'Code Reviewer',
+      description: 'Reviews code.',
+      missing: true,
+      unavailable: { origin: 'Your Claude config' },
+    });
+  });
+
+  it('tells you to restore a user item’s file, shortening the home directory', () => {
+    const gone = item('skill:user/grill-me', { sourcePath: '/Users/me/.claude/skills/grill-me/SKILL.md' });
+
+    expect(ghostOf(gone, { homeDir: '/Users/me' })?.unavailable).toEqual({
+      origin: 'Your Claude config',
+      hint: 'Restore ~/.claude/skills/grill-me/SKILL.md to bring it back. If you renamed it, favorite the new name and remove this card.',
+    });
+    expect(ghostOf(gone, { homeDir: '/Users/someone-else' })?.unavailable?.hint).toContain(
+      'Restore /Users/me/.claude/skills/grill-me/SKILL.md',
+    );
+  });
+
+  it('guesses the conventional path for user items saved without one', () => {
+    const base = { displayName: 'x', invocationName: 'x', description: '' };
+
+    expect(ghostFromSnapshot('skill:user/s', { ...base, type: 'skill', scope: 'user' })?.unavailable?.hint).toMatch(
+      /^Restore ~\/\.claude\/skills\/s\/SKILL\.md /,
+    );
+    expect(
+      ghostFromSnapshot('command:user/frontend/build', { ...base, type: 'command', scope: 'user' })?.unavailable?.hint,
+    ).toMatch(/^Restore ~\/\.claude\/commands\/frontend\/build\.md /);
+    expect(ghostFromSnapshot('agent:user/rev', { ...base, type: 'agent', scope: 'user' })?.unavailable?.hint).toMatch(
+      /^Restore ~\/\.claude\/agents\/rev\.md /,
+    );
+  });
+
+  it('gives the plugin install command when the plugin and marketplace are known', () => {
+    const gone = {
+      ...item('skill:plugin/mattpocock-skills:grilling', {
+        scope: 'plugin',
+        displayName: 'grilling',
+        invocationName: 'mattpocock-skills:grilling',
+      }),
+      plugin: { name: 'mattpocock-skills', marketplace: 'mattpocock', enabled: true },
+    };
+
+    expect(ghostOf(gone)).toMatchObject({
+      trigger: '/mattpocock-skills:grilling',
+      missing: true,
+      unavailable: {
+        origin: 'Plugin mattpocock-skills (from mattpocock)',
+        hint: 'Reinstall the mattpocock-skills plugin to bring it back.',
+        command: '/plugin install mattpocock-skills@mattpocock',
+      },
+    });
+  });
+
+  it('names the plugin without a command when the marketplace is unknown', () => {
+    const gone = item('skill:plugin/toolkit:deploy', { scope: 'plugin', invocationName: 'toolkit:deploy' });
+
+    expect(ghostOf(gone)?.unavailable).toEqual({
+      origin: 'Plugin toolkit',
+      hint: 'Reinstall the toolkit plugin from its marketplace with /plugin.',
+    });
+  });
+
+  it('degrades gracefully for project items and items with no snapshot', () => {
+    const project = item('command:project/work/app/deploy', {
+      type: 'command',
+      scope: 'project',
+      sourcePath: '/work/app/.claude/commands/deploy.md',
+    });
+    expect(ghostOf(project)?.unavailable).toEqual({
+      origin: 'A project',
+      hint: 'Restore /work/app/.claude/commands/deploy.md, or check that the project still exists.',
+    });
+
+    expect(ghostFromSnapshot('skill:plugin/toolkit:x', undefined)).toMatchObject({
+      displayName: 'toolkit:x',
+      scope: 'plugin',
+      missing: true,
+      unavailable: { origin: 'Plugin toolkit', hint: 'Reinstall the toolkit plugin from its marketplace with /plugin.' },
+    });
+    expect(ghostFromSnapshot('nonsense', undefined)?.unavailable).toMatchObject({ origin: 'Your Claude config' });
+  });
+
+  it('ignores malformed origin fields in a hand-edited snapshot', () => {
+    const card = ghostFromSnapshot('skill:plugin/toolkit:x', {
+      type: 'skill',
+      scope: 'plugin',
+      displayName: 'x',
+      invocationName: 'toolkit:x',
+      description: '',
+      sourcePath: 42,
+      plugin: 'toolkit',
+    });
+
+    expect(card?.unavailable).toEqual({
+      origin: 'Plugin toolkit',
+      hint: 'Reinstall the toolkit plugin from its marketplace with /plugin.',
+    });
+  });
+
+  it('tells team and personal items apart', () => {
+    const team = item('workflow:team/plan', { type: 'workflow', scope: 'team' });
+    const personal = item('workflow:personal/mine', { type: 'workflow', scope: 'personal' });
+
+    expect(ghostOf(team)?.unavailable?.origin).toBe('Team marketplace');
+    expect(ghostOf(personal)?.unavailable?.origin).toBe('Your personal workflows');
   });
 });

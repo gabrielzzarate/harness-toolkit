@@ -19,15 +19,42 @@ export function emptyState(): State {
   return { version: STATE_VERSION, sections: [], favorites: {} };
 }
 
+/**
+ * A catalog item that may carry plugin details. Plugin scanning (#8) adds
+ * `plugin` to `CatalogItem`; reading it structurally keeps this working
+ * whether or not the scanner provides it yet.
+ */
+type MaybePluginItem = CatalogItem & { plugin?: { name?: unknown; marketplace?: unknown } };
+
 /** The facts about an item worth remembering in case it disappears. */
 export function snapshotOf(item: CatalogItem): ItemSnapshot {
-  return {
+  const snapshot: ItemSnapshot = {
     type: item.type,
     scope: item.scope,
     displayName: item.displayName,
     invocationName: item.invocationName,
     description: item.description,
   };
+  if (item.sourcePath) snapshot.sourcePath = item.sourcePath;
+  if (item.scope === 'plugin') {
+    const plugin = pluginOf(item as MaybePluginItem);
+    if (plugin) snapshot.plugin = plugin;
+  }
+  return snapshot;
+}
+
+/**
+ * The plugin behind a plugin-scoped item: from the scanner's `plugin` field
+ * when present, else the namespace in the ID (`skill:plugin/<plugin>:<name>`),
+ * which has no marketplace.
+ */
+function pluginOf(item: MaybePluginItem): ItemSnapshot['plugin'] {
+  const fromScanner = item.plugin;
+  const fromId = /^[a-z]+:plugin\/([^:/]+):/.exec(item.id)?.[1];
+  const name = typeof fromScanner?.name === 'string' && fromScanner.name ? fromScanner.name : fromId;
+  if (!name) return undefined;
+  const marketplace = typeof fromScanner?.marketplace === 'string' && fromScanner.marketplace;
+  return marketplace ? { name, marketplace } : { name };
 }
 
 /**
@@ -116,7 +143,10 @@ function sameSnapshot(a: ItemSnapshot, b: ItemSnapshot): boolean {
     a.scope === b.scope &&
     a.displayName === b.displayName &&
     a.invocationName === b.invocationName &&
-    a.description === b.description
+    a.description === b.description &&
+    a.sourcePath === b.sourcePath &&
+    a.plugin?.name === b.plugin?.name &&
+    a.plugin?.marketplace === b.plugin?.marketplace
   );
 }
 
