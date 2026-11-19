@@ -1,5 +1,6 @@
 import type { CatalogItem, WorkflowStep } from '../catalog/types.js';
 import type { Workflow } from '../workflows/parser.js';
+import { counterpartId, isCategoryId } from '../categories/categories.js';
 import {
   DEFAULT_SECTION_ID,
   DEFAULT_SECTION_NAME,
@@ -564,4 +565,53 @@ function sameWorkflow(a: Workflow, b: Workflow): boolean {
     a.steps.length === b.steps.length &&
     a.steps.every((step, i) => step.use === b.steps[i]!.use && step.notes === b.steps[i]!.notes)
   );
+}
+
+// ---- Category overrides (#30) ----
+
+/**
+ * The saved category overrides. A hand-edited value that isn't an object
+ * counts as none; entries naming unknown categories are kept on disk but
+ * ignored by the Categorizer.
+ */
+export function categoryOverridesOf(state: State): Record<string, string> {
+  const overrides: unknown = state.categoryOverrides;
+  return typeof overrides === 'object' && overrides !== null && !Array.isArray(overrides)
+    ? (overrides as Record<string, string>)
+    : {};
+}
+
+/**
+ * Files item `itemId` under `category`, overriding its frontmatter and the
+ * automatic guess. An override saved under the item's team↔plugin
+ * counterpart ID (see `counterpartId`) is replaced, so there's only ever one.
+ * Throws `invalid` for an unknown category. Setting the same value is a no-op.
+ */
+export function setCategoryOverride(state: State, itemId: string, category: string): State {
+  if (!isCategoryId(category)) {
+    throw new StateOperationError('invalid', `Unknown category ${JSON.stringify(category)}`);
+  }
+  const current = categoryOverridesOf(state);
+  const other = counterpartId(itemId);
+  const hasOther = other !== undefined && other in current;
+  if (current[itemId] === category && !hasOther) return state;
+  const next = Object.fromEntries(Object.entries(current).filter(([id]) => id !== other));
+  return { ...state, categoryOverrides: { ...next, [itemId]: category } as State['categoryOverrides'] };
+}
+
+/**
+ * Drops item `itemId`'s override (and any under its team↔plugin
+ * counterpart), so its category goes back to frontmatter or the automatic
+ * guess. Clearing an item with no override is a no-op.
+ */
+export function clearCategoryOverride(state: State, itemId: string): State {
+  const current = categoryOverridesOf(state);
+  const ids = [itemId, counterpartId(itemId)].filter((id): id is string => id !== undefined && id in current);
+  if (ids.length === 0) return state;
+  const next = Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id)));
+  if (Object.keys(next).length === 0) {
+    const { categoryOverrides: _dropped, ...rest } = state;
+    return rest;
+  }
+  return { ...state, categoryOverrides: next as State['categoryOverrides'] };
 }

@@ -1,4 +1,5 @@
 import type { CatalogItem, ItemScope, ItemType } from '../catalog/types.js';
+import type { CategoryId } from '../categories/categories.js';
 import type { TeamMarketplaceSetting } from '../marketplace/types.js';
 import type { Workflow } from '../workflows/parser.js';
 
@@ -43,6 +44,12 @@ export interface State {
    * written before it existed are still version 1.
    */
   workflows?: Record<string, PersonalWorkflow>;
+  /**
+   * Categories you chose for items (#30), keyed by catalog item ID; they win
+   * over frontmatter and the automatic guess. Optional, so older files are
+   * still version 1.
+   */
+  categoryOverrides?: Record<string, CategoryId>;
 }
 
 /**

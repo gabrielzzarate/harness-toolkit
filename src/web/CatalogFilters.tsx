@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import { categoryLabel } from '../core/categories/categories.js';
 import type { CatalogItem, ItemScope, ItemType } from '../core/catalog/types.js';
 import type { KnownProject } from '../core/history/types.js';
 
@@ -93,12 +94,13 @@ function inSource(item: CatalogItem, source: ItemScope): boolean {
   return item.scope === source || (source === 'team' && item.team !== undefined);
 }
 
-/** Case-insensitive match on the item's names, description, plugin, and project. */
+/** Case-insensitive match on the item's names, description, plugin, project, and category (#30). */
 function matchesQuery(item: CatalogItem, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   const origin = [item.plugin?.name ?? '', item.project?.name ?? ''];
-  return [item.displayName, item.invocationName, item.description, ...origin].some((text) =>
+  const category = item.category ? categoryLabel(item.category) : '';
+  return [item.displayName, item.invocationName, item.description, ...origin, category].some((text) =>
     text.toLowerCase().includes(needle),
   );
 }

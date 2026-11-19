@@ -1,3 +1,5 @@
+import type { CategoryId, CategorySource } from '../categories/categories.js';
+
 /** What kind of thing a catalog item is. */
 export type ItemType = 'skill' | 'command' | 'agent' | 'workflow';
 
@@ -39,6 +41,13 @@ export interface CatalogItem {
   team?: TeamOrigin;
   /** Set exactly when `type` is `workflow`: its steps, resolved against the catalog (#14). */
   workflow?: WorkflowInfo;
+  /**
+   * The item's task category (#30), set by the server on every item it
+   * serves (absent only on items that never went through it, e.g. tests).
+   */
+  category?: CategoryId;
+  /** Where `category` came from: your override, the item's frontmatter, or the automatic guess. */
+  categorySource?: CategorySource;
 }
 
 /** A workflow item's steps, in order, each resolved against the catalog (#14). */

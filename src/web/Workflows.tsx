@@ -4,6 +4,7 @@ import type { CatalogItem, ResolvedStep } from '../core/catalog/types.js';
 import { serializeWorkflow, type Workflow } from '../core/workflows/parser.js';
 import { workflowsUsing } from '../core/workflows/resolve.js';
 import { deleteWorkflow, workflowExportUrl } from './api.js';
+import { CategoryControl } from './CategoryControl.js';
 import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
 import { useFavorites } from './favorites.js';
@@ -100,6 +101,10 @@ export function WorkflowDetail({ item }: { item: CatalogItem }) {
               <code>{item.workflow.marketplace}</code>
             </>
           )}
+        </dd>
+        <dt>Category</dt>
+        <dd>
+          <CategoryControl item={item} />
         </dd>
         <dt>{item.scope === 'personal' ? 'Stored in' : 'Source'}</dt>
         <dd>

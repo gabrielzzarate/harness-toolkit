@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem, ItemScope, PluginOrigin } from '../core/catalog/types.js';
 import { fetchItem, ItemNotFoundError } from './api.js';
+import { CategoryControl } from './CategoryControl.js';
 import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
 import { ItemUsageStats } from './ItemUsageStats.js';
@@ -141,6 +142,10 @@ function ItemDetail({ item }: { item: CatalogItem }) {
               <span className="muted"> ({item.project.path})</span>
             </>
           )}
+        </dd>
+        <dt>Category</dt>
+        <dd>
+          <CategoryControl item={item} />
         </dd>
         <dt>Source</dt>
         <dd>

@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { categoryLabel } from '../core/categories/categories.js';
 import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem } from '../core/catalog/types.js';
 import { buildSearchIndex, originLabel, search, type SearchResult } from '../core/search/search.js';
@@ -364,7 +365,10 @@ function PaletteOption({
         {item.description && <span className="palette-description muted">{item.description}</span>}
       </span>
       <span className="palette-meta">
-        <span className="badge">{item.type}</span>
+        <span className="palette-meta-row">
+          {item.category && <span className="palette-category muted">{categoryLabel(item.category)}</span>}
+          <span className="badge">{item.type}</span>
+        </span>
         <span className="palette-origin muted">{originLabel(item)}</span>
       </span>
     </li>

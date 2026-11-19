@@ -177,3 +177,27 @@ export function deleteWorkflow(name: string): Promise<{ name: string; id: string
 export function workflowExportUrl(name: string): string {
   return `/api/workflows/${encodeURIComponent(name)}/export`;
 }
+
+// ---- Categories (#30) ----
+import type { CategoryUpdateResponse } from '../core/categories/categories.js';
+
+/**
+ * Files an item under `category` (overriding frontmatter and the automatic
+ * guess), or with `null` resets it. Resolves with the item as the refreshed
+ * catalog has it.
+ */
+export async function setItemCategory(id: string, category: string | null): Promise<CategoryUpdateResponse> {
+  const res = await fetch(`/api/categories/${encodeURIComponent(id)}`, {
+    method: category === null ? 'DELETE' : 'PUT',
+    headers: category === null ? undefined : { 'Content-Type': 'application/json' },
+    body: category === null ? undefined : JSON.stringify({ category }),
+  });
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .then((json: { error?: string }) => json.error)
+      .catch(() => undefined);
+    throw new Error(error ?? `Category request failed (${res.status})`);
+  }
+  return res.json() as Promise<CategoryUpdateResponse>;
+}
