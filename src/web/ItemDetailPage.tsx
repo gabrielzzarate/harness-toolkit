@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { triggerSyntax } from '../core/catalog/trigger.js';
-import type { CatalogItem, ItemScope } from '../core/catalog/types.js';
+import type { CatalogItem, ItemScope, PluginOrigin } from '../core/catalog/types.js';
 import { fetchItem, ItemNotFoundError } from './api.js';
 import { CopyButton } from './CopyButton.js';
 import { Markdown } from './Markdown.js';
@@ -113,7 +113,10 @@ function ItemDetail({ item }: { item: CatalogItem }) {
 
       <dl className="detail-meta">
         <dt>Origin</dt>
-        <dd>{SCOPE_LABEL[item.scope]}</dd>
+        <dd>
+          {SCOPE_LABEL[item.scope]}
+          {item.plugin && <PluginOriginDetail plugin={item.plugin} />}
+        </dd>
         <dt>Source</dt>
         <dd>
           <code className="detail-path">{item.sourcePath}</code>
@@ -161,6 +164,19 @@ function FrontmatterEntry({ name, value }: { name: string; value: unknown }) {
     <>
       <dt>{name}</dt>
       <dd>{rendered}</dd>
+    </>
+  );
+}
+
+/** `vercel` from `claude-plugins-official`, v0.50.0 (#8). */
+function PluginOriginDetail({ plugin }: { plugin: PluginOrigin }) {
+  return (
+    <>
+      {' '}
+      <code>{plugin.name}</code>
+      {plugin.marketplace && <> from {plugin.marketplace}</>}
+      {plugin.version && <>, v{plugin.version}</>}
+      {!plugin.enabled && <span className="muted"> (disabled in Claude Code settings)</span>}
     </>
   );
 }

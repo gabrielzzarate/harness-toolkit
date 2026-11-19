@@ -1,0 +1,7 @@
+{
+  "name": "curated",
+  "version": "0.3.0",
+  "skills": ["./skills/core/listed", "../../outside"],
+  "commands": ["./commands/listed.md"],
+  "agents": ["./agents/listed.md"]
+}

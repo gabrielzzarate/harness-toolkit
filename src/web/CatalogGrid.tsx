@@ -11,10 +11,16 @@ export function CatalogGrid({ items }: { items: CatalogItem[] }) {
     return <p className="muted">No skills, commands, or agents found in your Claude config dir.</p>;
   }
 
-  const { visible, counts } = filterCatalog(items, filters);
+  const { visible, counts, sourceCounts, availableSources } = filterCatalog(items, filters);
   return (
     <>
-      <CatalogFilters state={filters} counts={counts} onChange={setFilters} />
+      <CatalogFilters
+        state={filters}
+        counts={counts}
+        sourceCounts={sourceCounts}
+        availableSources={availableSources}
+        onChange={setFilters}
+      />
       {visible.length === 0 ? (
         <p className="muted">No items match these filters.</p>
       ) : (
@@ -37,13 +43,14 @@ function CatalogCard({ item }: { item: CatalogItem }) {
         <h2 className="card-name">
           {/* Stretched link: covers the whole card, so buttons in the card stay outside it. */}
           <Link to={`/items/${encodeURIComponent(item.id)}`} className="card-link">
-            {triggerSyntax(item) ?? item.displayName}
+            <BreakAfterColons text={triggerSyntax(item) ?? item.displayName} />
           </Link>
         </h2>
         <span className="badge">{item.type}</span>
         <StarButton id={item.id} name={item.displayName} />
       </header>
-      {item.displayName !== item.invocationName && (
+      <OriginLabel item={item} />
+      {item.displayName !== item.invocationName && !item.invocationName.endsWith(`:${item.displayName}`) && (
         <p className="card-path muted">{item.displayName}</p>
       )}
       <p className={item.description ? 'card-description' : 'card-description muted'}>
@@ -56,4 +63,30 @@ function CatalogCard({ item }: { item: CatalogItem }) {
       )}
     </article>
   );
+}
+
+/** Where a non-user item comes from, e.g. the plugin that provides it. */
+function OriginLabel({ item }: { item: CatalogItem }) {
+  if (!item.plugin) return null;
+  return (
+    <p className="card-origin muted">
+      <span className="card-origin-kind">plugin</span> {item.plugin.name}
+      {!item.plugin.enabled && <span className="card-origin-disabled">disabled</span>}
+    </p>
+  );
+}
+
+/** Lets long namespaced names (`/mattpocock-skills:grilling`) wrap after the namespace. */
+function BreakAfterColons({ text }: { text: string }) {
+  const parts = text.split(':');
+  return parts.map((part, i) => (
+    <span key={i}>
+      {part}
+      {i < parts.length - 1 && (
+        <>
+          :<wbr />
+        </>
+      )}
+    </span>
+  ));
 }

@@ -1,0 +1,10 @@
+{
+  "lastUpdated": 2,
+  "skills": [
+    { "skillId": "shared", "name": "shared" },
+    { "skillId": "pdf", "name": "pdf", "description": "From the manifest." },
+    { "skillId": "no-description", "name": "no-description", "description": "Manifest description stands in." },
+    { "skillId": "../acct-old/shared", "name": "escape" },
+    { "skillId": "missing-folder", "name": "missing-folder" }
+  ]
+}
