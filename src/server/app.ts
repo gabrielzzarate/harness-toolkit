@@ -7,6 +7,10 @@ import type { KnownProject, ProjectsResponse, UsageResponse } from '../core/hist
 import { marketplaceFiles, readMarketplace, withTeamMarketplace } from '../core/marketplace/reader.js';
 import { createStateStore } from '../core/state/store.js';
 import { readTeamWorkflows, withWorkflows } from '../core/workflows/reader.js';
+import { withCategories } from '../core/categories/apply.js';
+import { readPluginCategories } from '../core/marketplace/reader.js';
+import { categoryOverridesOf } from '../core/state/operations.js';
+import { categoryRoutes } from './categories.js';
 import { createEventHub, eventStream } from './events.js';
 import { favoriteRoutes } from './favorites.js';
 import { createLiveCatalog } from './live-catalog.js';
@@ -65,8 +69,19 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile, watch = 
     return withWorkflows(withTeamMarketplace(catalog, team), await readTeamWorkflows(team));
   };
 
+  // Task categories (#30): applied to the composed scan, before caching, so
+  // every consumer sees the same category. Overrides live in the state file.
+  const categorized = async (): Promise<CatalogScan> => {
+    const [scanned, state, pluginCategories] = await Promise.all([
+      scan(),
+      store.read().catch(() => undefined),
+      readPluginCategories(marketplaces.knownMarketplacesFile),
+    ]);
+    return withCategories(scanned, { overrides: state && categoryOverridesOf(state), pluginCategories });
+  };
+
   // The latest scan, kept in memory and rescanned when ~/.claude changes (#12).
-  const catalog = createLiveCatalog({ claudeDir, scan, hub, watch });
+  const catalog = createLiveCatalog({ claudeDir, scan: categorized, hub, watch });
   const stateChanged = () => hub.publish({ event: 'state-changed', data: new Date().toISOString() });
   signal?.addEventListener('abort', () => {
     catalog.close();
@@ -123,6 +138,19 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile, watch = 
     settingsRoutes({
       store,
       ...marketplaces,
+      onChange: async () => {
+        await catalog.refresh();
+        stateChanged();
+      },
+    }),
+  );
+
+  // Category overrides (#30) change what the scan returns, like the settings.
+  app.route(
+    '/',
+    categoryRoutes({
+      store,
+      items: async () => (await catalog.current()).items,
       onChange: async () => {
         await catalog.refresh();
         stateChanged();

@@ -1,4 +1,5 @@
 import type { ItemScope, ItemType } from '../catalog/types.js';
+import type { CategoryId } from '../categories/categories.js';
 import type { TeamMarketplaceSetting } from '../marketplace/types.js';
 
 export type { TeamMarketplaceSetting };
@@ -34,6 +35,12 @@ export interface State {
    * before it existed are still version 1.
    */
   teamMarketplace?: TeamMarketplaceSetting | null;
+  /**
+   * Categories you chose for items (#30), keyed by catalog item ID; they win
+   * over frontmatter and the automatic guess. Optional, so older files are
+   * still version 1.
+   */
+  categoryOverrides?: Record<string, CategoryId>;
 }
 
 export interface Section {

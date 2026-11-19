@@ -9,7 +9,7 @@ A local command-center companion app for Claude Code. It catalogs the skills, sl
 - **Local web app**: run `npx github:gabrielzzarate/harness-toolkit` to start a localhost server and a browser UI (Vite + React + TypeScript, Hono).
 - **Catalog**: scans `~/.claude`, installed plugins, and the `.claude/` folders of projects you've used, plus one team plugin marketplace with a `workflows/` folder.
 - **Dashboard**: favorites in sections you name, with copy-ready trigger syntax. Reference only in v1.
-- **Search**: a catalog grid with filters, plus a ⌘K palette.
+- **Search**: a compact catalog list grouped by task category, with filters, plus a ⌘K palette.
 - **Usage stats**: read from `~/.claude/history.jsonl`. They stay on your machine.
 - **State**: `~/.config/harness-toolkit/state.json`.
 
@@ -27,6 +27,14 @@ From a clone, `npm start` builds on first run, then serves on `http://127.0.0.1:
 | `--no-open` | Don't open the browser |
 | `CLAUDE_CONFIG_DIR` | Claude config dir to scan (default `~/.claude`) |
 | `HARNESS_TOOLKIT_STATE` | State file path (default `$XDG_CONFIG_HOME/harness-toolkit/state.json`, falling back to `~/.config/...`) |
+
+## Categories
+
+The catalog groups items by what they're for: Planning, Code review, Debugging, Testing, Writing & docs, Git & PRs, Deploy & infra, Data & databases, Design & UI, Research, Security, Tooling & setup, and Other. Each item's category comes from, in order:
+
+1. the category you picked on its detail page (saved in the state file; "Reset" undoes it);
+2. a `category:` field in its frontmatter, the ID or the label in any case (`category: Code review` or `category: code-review`); an unknown value shows a warning and is ignored;
+3. a guess from keywords in its name and description, then its plugin's marketplace category where that maps cleanly (`security`, `database`, `deployment`, `monitoring`, `design`, `testing`), else Other.
 
 ## Team workflows
 

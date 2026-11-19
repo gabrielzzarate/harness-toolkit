@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { CatalogItem, ResolvedStep } from '../core/catalog/types.js';
 import { workflowsUsing } from '../core/workflows/resolve.js';
+import { CategoryControl } from './CategoryControl.js';
 import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
 import { Markdown } from './Markdown.js';
@@ -94,6 +95,10 @@ export function WorkflowDetail({ item }: { item: CatalogItem }) {
               <code>{item.workflow.marketplace}</code>
             </>
           )}
+        </dd>
+        <dt>Category</dt>
+        <dd>
+          <CategoryControl item={item} />
         </dd>
         <dt>Source</dt>
         <dd>
