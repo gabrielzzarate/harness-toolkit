@@ -85,6 +85,28 @@ describe('loadState and saveState', () => {
     expect((await readdir(tmp))[0]).toMatch(/^state\.json\.corrupt-/);
   });
 
+  it('round-trips the team marketplace setting and reads files without it as never asked', async () => {
+    const path = join(tmp, 'state.json');
+    await writeFile(path, JSON.stringify({ version: 1, sections: [], favorites: {} }));
+    expect((await loadState(path)).teamMarketplace).toBeUndefined();
+
+    for (const teamMarketplace of [null, { name: 'acme', source: 'acme/plugins' }]) {
+      await saveState(path, { ...emptyState(), teamMarketplace });
+      expect((await loadState(path)).teamMarketplace).toEqual(teamMarketplace);
+    }
+  });
+
+  it('drops a malformed team marketplace setting but keeps the rest of the file', async () => {
+    const path = join(tmp, 'state.json');
+    const favorites = { 'skill:user/a': { addedAt: NOW.toISOString(), snapshot: snapshot('a') } };
+    const sections = [{ id: 'default', name: 'Favorites', itemIds: ['skill:user/a'] }];
+    await writeFile(path, JSON.stringify({ version: 1, sections, favorites, teamMarketplace: { name: 42 } }));
+
+    const state = await loadState(path);
+    expect(state).toEqual({ version: 1, sections, favorites });
+    expect(await readdir(tmp)).toEqual(['state.json']);
+  });
+
   it('refuses a file from a newer version and leaves it untouched', async () => {
     const path = join(tmp, 'state.json');
     const future = JSON.stringify({ version: 99, everything: 'different' });

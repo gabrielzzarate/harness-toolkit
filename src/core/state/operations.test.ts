@@ -11,6 +11,7 @@ import {
   refreshSnapshots,
   removeFavorite,
   renameSection,
+  setTeamMarketplace,
   snapshotOf,
   StateOperationError,
 } from './operations.js';
@@ -198,6 +199,40 @@ describe('refreshSnapshots', () => {
   it('keeps the last-known snapshot of favorites missing from the catalog', () => {
     const start = addFavorite(emptyState(), 'skill:user/gone', snapshot('gone'), NOW);
     expect(refreshSnapshots(start, [])).toBe(start);
+  });
+
+  it('carries a team favorite over to the plugin ID once the plugin is installed', () => {
+    const teamId = 'skill:team/acme:deploy';
+    const pluginId = 'skill:plugin/acme:deploy';
+    let start = addFavorite(emptyState(), 'skill:user/a', snapshot('a'), NOW);
+    start = addFavorite(start, teamId, snapshot('acme:deploy'), NOW);
+    start = addFavorite(start, 'skill:user/b', snapshot('b'), NOW);
+
+    const installed = item('acme:deploy', { id: pluginId, scope: 'plugin' });
+    const state = refreshSnapshots(start, [item('a'), installed, item('b')]);
+
+    expect(state.favorites[teamId]).toBeUndefined();
+    expect(state.favorites[pluginId]?.addedAt).toBe(NOW.toISOString());
+    expect(state.favorites[pluginId]?.snapshot.scope).toBe('plugin');
+    expect(state.sections[0]?.itemIds).toEqual(['skill:user/a', pluginId, 'skill:user/b']);
+  });
+
+  it('carries a plugin favorite back to the team ID when the plugin is uninstalled', () => {
+    const start = addFavorite(emptyState(), 'agent:plugin/acme:x', snapshot('acme:x'), NOW);
+
+    const state = refreshSnapshots(start, [item('acme:x', { id: 'agent:team/acme:x', scope: 'team' })]);
+
+    expect(Object.keys(state.favorites)).toEqual(['agent:team/acme:x']);
+    expect(state.sections[0]?.itemIds).toEqual(['agent:team/acme:x']);
+  });
+
+  it('leaves a missing team favorite alone when its counterpart is already a favorite', () => {
+    let start = addFavorite(emptyState(), 'skill:team/acme:x', snapshot('x'), NOW);
+    start = addFavorite(start, 'skill:plugin/acme:x', snapshot('x'), NOW);
+
+    const state = refreshSnapshots(start, [item('x', { id: 'skill:plugin/acme:x', scope: 'plugin' })]);
+
+    expect(Object.keys(state.favorites).sort()).toEqual(['skill:plugin/acme:x', 'skill:team/acme:x']);
   });
 
   it('returns the same state when nothing changed', () => {
@@ -500,5 +535,47 @@ describe('moveFavorite', () => {
     const copy = structuredClone(start);
     moveFavorite(start, 'skill:user/a', 'work', 0);
     expect(start).toEqual(copy);
+  });
+});
+
+describe('setTeamMarketplace', () => {
+  it('starts unset, meaning never asked', () => {
+    expect(emptyState().teamMarketplace).toBeUndefined();
+  });
+
+  it('sets a trimmed name and source, dropping a blank source', () => {
+    expect(setTeamMarketplace(emptyState(), { name: ' acme ', source: ' acme/plugins ' }).teamMarketplace).toEqual({
+      name: 'acme',
+      source: 'acme/plugins',
+    });
+    expect(setTeamMarketplace(emptyState(), { name: 'acme', source: '  ' }).teamMarketplace).toEqual({ name: 'acme' });
+  });
+
+  it('records a skip as null', () => {
+    const state = setTeamMarketplace(emptyState(), null);
+    expect(state.teamMarketplace).toBeNull();
+    expect('teamMarketplace' in state).toBe(true);
+  });
+
+  it('replaces or clears an existing choice', () => {
+    const acme = setTeamMarketplace(emptyState(), { name: 'acme' });
+    expect(setTeamMarketplace(acme, { name: 'other' }).teamMarketplace).toEqual({ name: 'other' });
+    expect(setTeamMarketplace(acme, null).teamMarketplace).toBeNull();
+  });
+
+  it('returns the same state when nothing changes', () => {
+    const acme = setTeamMarketplace(emptyState(), { name: 'acme', source: 'acme/plugins' });
+    expect(setTeamMarketplace(acme, { name: 'acme', source: 'acme/plugins' })).toBe(acme);
+    const skipped = setTeamMarketplace(emptyState(), null);
+    expect(setTeamMarketplace(skipped, null)).toBe(skipped);
+  });
+
+  it('rejects a blank name and leaves favorites alone', () => {
+    expect(() => setTeamMarketplace(emptyState(), { name: '  ' })).toThrow(StateOperationError);
+    const start = addFavorite(emptyState(), 'skill:user/a', snapshot('a'), NOW);
+    expect(setTeamMarketplace(start, { name: 'acme' })).toMatchObject({
+      sections: start.sections,
+      favorites: start.favorites,
+    });
   });
 });

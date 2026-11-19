@@ -143,7 +143,27 @@ function migrate(raw: unknown): State | undefined {
     if (!step) return undefined;
     current = step(current);
   }
-  return isState(current) ? current : undefined;
+  return isState(current) ? withValidTeamMarketplace(current) : undefined;
+}
+
+/**
+ * A hand-edited `teamMarketplace` that isn't `null` or `{ name, source? }` is
+ * dropped (so the first-run picker asks again) rather than discarding the
+ * whole file as corrupt.
+ */
+function withValidTeamMarketplace(state: State): State {
+  const team: unknown = state.teamMarketplace;
+  if (team === undefined || team === null) return state;
+  if (
+    isRecord(team) &&
+    typeof team.name === 'string' &&
+    team.name.trim() !== '' &&
+    (team.source === undefined || typeof team.source === 'string')
+  ) {
+    return state;
+  }
+  const { teamMarketplace: _dropped, ...rest } = state;
+  return rest;
 }
 
 function isState(raw: Record<string, unknown>): raw is Record<string, unknown> & State {

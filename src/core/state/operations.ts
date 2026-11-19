@@ -6,6 +6,7 @@ import {
   type ItemSnapshot,
   type Section,
   type State,
+  type TeamMarketplaceSetting,
 } from './types.js';
 
 /**
@@ -120,6 +121,7 @@ export function removeFavorite(state: State, id: string): State {
  */
 export function refreshSnapshots(state: State, items: readonly CatalogItem[]): State {
   const byId = new Map(items.map((item) => [item.id, item]));
+  state = followTeamInstalls(state, byId);
   let changed = false;
   const favorites: State['favorites'] = {};
 
@@ -135,6 +137,36 @@ export function refreshSnapshots(state: State, items: readonly CatalogItem[]): S
   }
 
   return changed ? { ...state, favorites } : state;
+}
+
+/**
+ * A team marketplace plugin's items change ID when it is installed
+ * (`skill:team/p:x` becomes `skill:plugin/p:x`) and back when it is
+ * uninstalled. When a favorite's ID has gone missing but its counterpart in
+ * the other scope is in the catalog, carry the favorite over to that ID, in
+ * place, so it doesn't turn into a ghost card.
+ */
+function followTeamInstalls(state: State, byId: ReadonlyMap<string, CatalogItem>): State {
+  const renames = new Map<string, string>();
+  for (const id of Object.keys(state.favorites)) {
+    if (byId.has(id)) continue;
+    const match = /^([a-z]+):(team|plugin)\/(.+)$/.exec(id);
+    if (!match) continue;
+    const [, type, scope, rest] = match;
+    const counterpart = `${type}:${scope === 'team' ? 'plugin' : 'team'}/${rest}`;
+    if (byId.has(counterpart) && !(counterpart in state.favorites)) renames.set(id, counterpart);
+  }
+  if (renames.size === 0) return state;
+
+  const favorites: State['favorites'] = {};
+  for (const [id, favorite] of Object.entries(state.favorites)) {
+    favorites[renames.get(id) ?? id] = favorite;
+  }
+  const sections = state.sections.map((section) => ({
+    ...section,
+    itemIds: section.itemIds.map((id) => renames.get(id) ?? id),
+  }));
+  return { ...state, sections, favorites };
 }
 
 function sameSnapshot(a: ItemSnapshot, b: ItemSnapshot): boolean {
@@ -328,4 +360,23 @@ function arrayMove<T>(list: readonly T[], from: number, to: number): T[] {
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved as T);
   return next;
+}
+
+/**
+ * Sets the team marketplace, or `null` to have none (skipping the first-run
+ * picker counts). Names and sources are trimmed; a blank source is dropped.
+ * Throws `invalid` for a blank name. Setting the same value is a no-op.
+ */
+export function setTeamMarketplace(state: State, setting: TeamMarketplaceSetting | null): State {
+  let next: TeamMarketplaceSetting | null = null;
+  if (setting !== null) {
+    const name = typeof setting.name === 'string' ? setting.name.trim() : '';
+    if (!name) throw new StateOperationError('invalid', 'Marketplace name must not be blank');
+    const source = typeof setting.source === 'string' ? setting.source.trim() : '';
+    next = source ? { name, source } : { name };
+  }
+  const current = state.teamMarketplace;
+  if (current === null && next === null) return state;
+  if (current && next && current.name === next.name && current.source === next.source) return state;
+  return { ...state, teamMarketplace: next };
 }

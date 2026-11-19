@@ -1,6 +1,7 @@
 import type { CatalogItem, CatalogResponse } from '../core/catalog/types.js';
 import type { Dashboard } from '../core/dashboard/resolver.js';
 import type { ProjectsResponse } from '../core/history/types.js';
+import type { MarketplacesResponse, SettingsResponse, TeamMarketplaceSetting } from '../core/marketplace/types.js';
 
 export async function fetchCatalog(signal?: AbortSignal): Promise<CatalogResponse> {
   const res = await fetch('/api/catalog', { signal });
@@ -103,4 +104,37 @@ export async function fetchUsage(signal?: AbortSignal): Promise<UsageResponse> {
   const res = await fetch('/api/usage', { signal });
   if (!res.ok) throw new Error(`Usage request failed (${res.status})`);
   return res.json() as Promise<UsageResponse>;
+}
+
+// ---- Settings and the team marketplace (#13) ----
+
+/** The team marketplace setting, plus what the Marketplace Reader found for it. */
+export async function fetchSettings(signal?: AbortSignal): Promise<SettingsResponse> {
+  const res = await fetch('/api/settings', { signal });
+  if (!res.ok) throw new Error(`Settings request failed (${res.status})`);
+  return res.json() as Promise<SettingsResponse>;
+}
+
+/** Chooses the team marketplace, or `null` for none (also how the first-run picker is skipped). */
+export async function saveTeamMarketplace(teamMarketplace: TeamMarketplaceSetting | null): Promise<SettingsResponse> {
+  const res = await fetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ teamMarketplace }),
+  });
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .then((json: { error?: string }) => json.error)
+      .catch(() => undefined);
+    throw new Error(error ?? `Saving settings failed (${res.status})`);
+  }
+  return res.json() as Promise<SettingsResponse>;
+}
+
+/** Marketplaces registered with Claude Code, for the picker. */
+export async function fetchMarketplaces(signal?: AbortSignal): Promise<MarketplacesResponse> {
+  const res = await fetch('/api/marketplaces', { signal });
+  if (!res.ok) throw new Error(`Marketplaces request failed (${res.status})`);
+  return res.json() as Promise<MarketplacesResponse>;
 }

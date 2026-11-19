@@ -4,6 +4,7 @@ import type { CatalogItem } from '../core/catalog/types.js';
 import type { KnownProject } from '../core/history/types.js';
 import { CatalogFilters, filterCatalog, useCatalogFilters } from './CatalogFilters.js';
 import { StarButton } from './StarButton.js';
+import { TeamCardStatus } from './TeamMarketplace.js';
 
 export function CatalogGrid({ items, projects = [] }: { items: CatalogItem[]; projects?: KnownProject[] }) {
   const [filters, setFilters] = useCatalogFilters();
@@ -12,7 +13,7 @@ export function CatalogGrid({ items, projects = [] }: { items: CatalogItem[]; pr
     return <p className="muted">No skills, commands, or agents found in your Claude config dir.</p>;
   }
 
-  const { visible, counts, sourceCounts, availableSources } = filterCatalog(items, filters);
+  const { visible, counts, sourceCounts, availableSources, installCounts } = filterCatalog(items, filters);
   return (
     <>
       <CatalogFilters
@@ -20,6 +21,7 @@ export function CatalogGrid({ items, projects = [] }: { items: CatalogItem[]; pr
         counts={counts}
         sourceCounts={sourceCounts}
         availableSources={availableSources}
+        installCounts={installCounts}
         projects={projects}
         onChange={setFilters}
       />
@@ -52,6 +54,7 @@ function CatalogCard({ item }: { item: CatalogItem }) {
         <StarButton id={item.id} name={item.displayName} />
       </header>
       <OriginLabel item={item} />
+      <TeamCardStatus item={item} />
       {item.displayName !== item.invocationName && !item.invocationName.endsWith(`:${item.displayName}`) && (
         <p className="card-path muted">{item.displayName}</p>
       )}

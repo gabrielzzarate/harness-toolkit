@@ -7,6 +7,7 @@ import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
 import { ItemUsageStats } from './ItemUsageStats.js';
 import { Markdown } from './Markdown.js';
+import { TeamInstallSection } from './TeamMarketplace.js';
 
 type ItemLoad =
   | { status: 'loading' }
@@ -86,6 +87,8 @@ function ItemDetail({ item }: { item: CatalogItem }) {
         <FavoriteControl id={item.id} name={item.displayName} />
       </header>
 
+      <TeamInstallSection item={item} />
+
       {trigger && (
         <section className="detail-trigger" aria-label="Trigger syntax">
           <div className="detail-trigger-row">
@@ -99,6 +102,7 @@ function ItemDetail({ item }: { item: CatalogItem }) {
             {item.type === 'agent'
               ? 'Mention the agent in a prompt to delegate to it.'
               : 'Type this in Claude Code.'}
+            {item.team && !item.team.installed && ' Works once the plugin is installed.'}
           </p>
         </section>
       )}

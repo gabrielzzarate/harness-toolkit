@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseFrontmatter, stringField, type ParsedMarkdown } from './frontmatter.js';
-import type { CatalogItem, ItemScope, ItemType, PluginOrigin, ProjectOrigin } from './types.js';
+import type { CatalogItem, ItemScope, ItemType, PluginOrigin, ProjectOrigin, TeamOrigin } from './types.js';
 
 /**
  * The directories and files the scanner is allowed to read. It never looks
@@ -83,17 +83,17 @@ export async function scanCatalogWithWarnings(roots: ScanRoots): Promise<Catalog
     else seen.set(item.id, item);
   }
 
-  const items = [...seen.values()].sort(
-    (a, b) =>
-      a.type.localeCompare(b.type) ||
-      a.displayName.localeCompare(b.displayName) ||
-      a.id.localeCompare(b.id),
-  );
+  const items = [...seen.values()].sort(compareItems);
   return { items, warnings };
 }
 
+/** The catalog's order: by type, then display name, then ID. */
+export function compareItems(a: CatalogItem, b: CatalogItem): number {
+  return a.type.localeCompare(b.type) || a.displayName.localeCompare(b.displayName) || a.id.localeCompare(b.id);
+}
+
 /** Where a batch of items comes from, and how that shapes their IDs and names. */
-interface Origin {
+export interface Origin {
   scope: ItemScope;
   /** Goes between `type:` and the item's key, e.g. `user/` or `plugin/vercel:`. */
   idPrefix: string;
@@ -101,6 +101,7 @@ interface Origin {
   namespace: string;
   plugin?: PluginOrigin;
   project?: ProjectOrigin;
+  team?: TeamOrigin;
 }
 
 const USER_ORIGIN: Origin = { scope: 'user', idPrefix: 'user/', namespace: '' };
@@ -142,6 +143,7 @@ function makeItem(
     warnings: parsed.warnings,
     ...(origin.plugin && { plugin: origin.plugin }),
     ...(origin.project && { project: origin.project }),
+    ...(origin.team && { team: origin.team }),
   };
 }
 
@@ -255,7 +257,7 @@ function firstProseLine(body: string): string {
 
 // ---- Plugins --------------------------------------------------------------
 
-type Warn = (message: string) => void;
+export type Warn = (message: string) => void;
 
 /**
  * Reads the installed-plugins registry and scans each plugin's install path.
@@ -305,19 +307,42 @@ async function scanPlugin(key: string, installs: unknown, enabled: boolean, warn
     return [];
   }
 
-  const manifestFile = join(installPath, '.claude-plugin', 'plugin.json');
-  const manifestJson = await readJson(manifestFile);
-  if (manifestJson.status === 'malformed') warn(`Plugin ${key}: could not read ${manifestFile}: ${manifestJson.reason}`);
-  const manifest = manifestJson.status === 'ok' && isRecord(manifestJson.value) ? manifestJson.value : {};
-
+  const manifest = await readPluginManifest(installPath, key, warn);
   const at = key.lastIndexOf('@');
   const registryName = at > 0 ? key.slice(0, at) : key;
   const marketplace = at > 0 ? key.slice(at + 1) : '';
   const name = nonEmptyString(manifest.name) ?? registryName;
   const version = nonEmptyString(install.version) ?? nonEmptyString(manifest.version);
   const origin = pluginOrigin({ name, marketplace, ...(version && { version }), enabled });
+  return scanPluginDir(installPath, manifest, origin, key, warn);
+}
 
-  const paths = (field: string) => componentPaths(key, installPath, manifest[field], field, warn);
+/**
+ * Reads a plugin folder's `.claude-plugin/plugin.json`. A missing manifest is
+ * `{}` (it's optional); a malformed one is `{}` plus a warning naming `label`.
+ */
+export async function readPluginManifest(dir: string, label: string, warn: Warn): Promise<Record<string, unknown>> {
+  const manifestFile = join(dir, '.claude-plugin', 'plugin.json');
+  const manifestJson = await readJson(manifestFile);
+  if (manifestJson.status === 'malformed') warn(`Plugin ${label}: could not read ${manifestFile}: ${manifestJson.reason}`);
+  return manifestJson.status === 'ok' && isRecord(manifestJson.value) ? manifestJson.value : {};
+}
+
+/**
+ * Scans one plugin folder's skills, commands, and agents, giving each item
+ * `origin`. The manifest's `skills`, `commands`, and `agents` paths replace
+ * the default folders when present, and must stay inside `dir`. `label`
+ * names the plugin in warnings. Shared by the installed-plugin scan and the
+ * Marketplace Reader, which reads plugins from a marketplace's local copy.
+ */
+export async function scanPluginDir(
+  dir: string,
+  manifest: Record<string, unknown>,
+  origin: Origin,
+  label: string,
+  warn: Warn,
+): Promise<CatalogItem[]> {
+  const paths = (field: string) => componentPaths(label, dir, manifest[field], field, warn);
   const [skills, commands, agents] = await Promise.all([
     scanEach(paths('skills'), async (path) => {
       const single = await scanSkillFolder(path, basename(path), origin);
@@ -484,13 +509,13 @@ async function walkMarkdown(root: string): Promise<MarkdownFile[]> {
   return files;
 }
 
-type JsonRead =
+export type JsonRead =
   | { status: 'ok'; value: unknown }
   | { status: 'missing' }
   | { status: 'malformed'; reason: string };
 
 /** Reads a JSON file without throwing. */
-async function readJson(path: string): Promise<JsonRead> {
+export async function readJson(path: string): Promise<JsonRead> {
   let text: string;
   try {
     text = await readFile(path, 'utf8');
@@ -506,15 +531,15 @@ async function readJson(path: string): Promise<JsonRead> {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function nonEmptyString(value: unknown): string | undefined {
+export function nonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
-function isInside(root: string, path: string): boolean {
+export function isInside(root: string, path: string): boolean {
   const rel = relative(root, path);
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
@@ -529,7 +554,7 @@ async function listDir(dir: string): Promise<string[]> {
 }
 
 /** Whether a path is a file or directory, following symlinks. */
-async function kindOf(path: string): Promise<'file' | 'dir' | undefined> {
+export async function kindOf(path: string): Promise<'file' | 'dir' | undefined> {
   try {
     const stats = await stat(path);
     if (stats.isFile()) return 'file';
