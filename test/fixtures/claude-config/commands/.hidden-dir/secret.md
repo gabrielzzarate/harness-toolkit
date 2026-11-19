@@ -1,0 +1,1 @@
+Dot folders are ignored.

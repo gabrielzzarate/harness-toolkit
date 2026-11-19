@@ -1,17 +1,30 @@
+import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem } from '../core/catalog/types.js';
+import { CatalogFilters, filterCatalog, useCatalogFilters } from './CatalogFilters.js';
 
 export function CatalogGrid({ items }: { items: CatalogItem[] }) {
+  const [filters, setFilters] = useCatalogFilters();
+
   if (items.length === 0) {
-    return <p className="muted">No skills found in your Claude config dir.</p>;
+    return <p className="muted">No skills, commands, or agents found in your Claude config dir.</p>;
   }
+
+  const { visible, counts } = filterCatalog(items, filters);
   return (
-    <ul className="catalog-grid">
-      {items.map((item) => (
-        <li key={item.id}>
-          <CatalogCard item={item} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <CatalogFilters state={filters} counts={counts} onChange={setFilters} />
+      {visible.length === 0 ? (
+        <p className="muted">No items match these filters.</p>
+      ) : (
+        <ul className="catalog-grid">
+          {visible.map((item) => (
+            <li key={item.id}>
+              <CatalogCard item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -19,9 +32,12 @@ function CatalogCard({ item }: { item: CatalogItem }) {
   return (
     <article className="card">
       <header className="card-header">
-        <h2 className="card-name">/{item.invocationName}</h2>
+        <h2 className="card-name">{triggerSyntax(item) ?? item.displayName}</h2>
         <span className="badge">{item.type}</span>
       </header>
+      {item.displayName !== item.invocationName && (
+        <p className="card-path muted">{item.displayName}</p>
+      )}
       <p className={item.description ? 'card-description' : 'card-description muted'}>
         {item.description || 'No description'}
       </p>
