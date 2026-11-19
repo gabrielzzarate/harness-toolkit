@@ -853,3 +853,48 @@ body {
   gap: 6px;
   font-size: 0.875rem;
 }
+
+/* Ghost cards for unavailable favorites (#7) */
+
+.dashboard-card.is-unavailable {
+  border-style: dashed;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.dashboard-card.is-unavailable .dashboard-card-name {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.dashboard-card.is-unavailable .dashboard-card-trigger code {
+  color: var(--muted);
+}
+
+.unavailable-status {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.badge-unavailable {
+  color: var(--warning);
+}
+
+.unavailable-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.unavailable-command {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--text);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
