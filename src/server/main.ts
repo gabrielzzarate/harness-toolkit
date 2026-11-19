@@ -42,13 +42,16 @@ const webRoot = resolve(here, '../../web');
 const preferred = Number(args.port ?? process.env.HARNESS_TOOLKIT_PORT ?? DEFAULT_PORT);
 const port = await findFreePort(preferred, HOST);
 
+const shutdown = new AbortController();
 const app = createApp({
   claudeDir,
   statePath,
   webRoot: existsSync(join(webRoot, 'index.html')) ? webRoot : undefined,
+  watch: true,
+  signal: shutdown.signal,
 });
 
-serve({ fetch: app.fetch, hostname: HOST, port }, () => {
+const server = serve({ fetch: app.fetch, hostname: HOST, port }, () => {
   const url = `http://${HOST}:${port}`;
   console.log(`harness-toolkit running at ${url}`);
   console.log(`Scanning ${claudeDir}`);
@@ -57,3 +60,15 @@ serve({ fetch: app.fetch, hostname: HOST, port }, () => {
     open(url).catch(() => console.log('Could not open a browser. Visit the URL above.'));
   }
 });
+
+// Clean shutdown: stop the watchers, end open event streams, then close the
+// server. A second signal, or a server that won't close, exits right away.
+function stop() {
+  if (shutdown.signal.aborted) process.exit(1);
+  shutdown.abort();
+  server.close(() => process.exit(0));
+  if ('closeAllConnections' in server) server.closeAllConnections();
+  setTimeout(() => process.exit(0), 2_000).unref();
+}
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);

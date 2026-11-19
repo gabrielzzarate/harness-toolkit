@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Dashboard } from '../core/dashboard/resolver.js';
 import * as api from './api.js';
 import { fetchDashboard, setFavorite } from './api.js';
+import { useLiveEvent } from './live.js';
 
 export type DashboardLoad =
   | { status: 'loading' }
@@ -53,6 +54,24 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, []);
 
+  /** Refetches the dashboard; applied only if no newer request has landed meanwhile. */
+  const resync = useCallback(() => {
+    const id = ++latestRequest.current;
+    fetchDashboard()
+      .then((dashboard) => {
+        if (id > appliedRequest.current) {
+          appliedRequest.current = id;
+          setLoad({ status: 'ready', dashboard });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Live updates (#12): another tab changed favorites or sections, or the
+  // catalog changed under the dashboard's cards.
+  useLiveEvent('state-changed', resync);
+  useLiveEvent('catalog-changed', resync);
+
   const favoriteIds = useMemo(
     () => new Set(load.status === 'ready' ? load.dashboard.favoriteIds : []),
     [load],
@@ -79,19 +98,11 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
-        const resync = ++latestRequest.current;
-        fetchDashboard()
-          .then((dashboard) => {
-            if (resync > appliedRequest.current) {
-              appliedRequest.current = resync;
-              setLoad({ status: 'ready', dashboard });
-            }
-          })
-          .catch(() => {});
+        resync();
         return false;
       }
     },
-    [],
+    [resync],
   );
 
   const toggle = useCallback(

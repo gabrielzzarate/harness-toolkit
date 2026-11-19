@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { triggerSyntax } from '../core/catalog/trigger.js';
 import type { CatalogItem, ItemScope, PluginOrigin } from '../core/catalog/types.js';
 import { fetchItem, ItemNotFoundError } from './api.js';
 import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
+import { useLiveVersion } from './live.js';
 import { Markdown } from './Markdown.js';
 
 type ItemLoad =
@@ -13,13 +14,21 @@ type ItemLoad =
   | { status: 'error'; message: string }
   | { status: 'ready'; item: CatalogItem };
 
-/** Loads one item; refetches when the ID changes. */
+/**
+ * Loads one item; refetches when the ID changes and on `catalog-changed`.
+ * A live refetch keeps the current item on screen until the new one arrives.
+ */
 function useItem(id: string): ItemLoad {
   const [load, setLoad] = useState<ItemLoad>({ status: 'loading' });
+  const live = useLiveVersion('catalog-changed');
+  const shownId = useRef<string>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoad({ status: 'loading' });
+    if (shownId.current !== id) {
+      shownId.current = id;
+      setLoad({ status: 'loading' });
+    }
     fetchItem(id, controller.signal)
       .then((item) => setLoad({ status: 'ready', item }))
       .catch((err: unknown) => {
@@ -28,7 +37,7 @@ function useItem(id: string): ItemLoad {
         else setLoad({ status: 'error', message: err instanceof Error ? err.message : String(err) });
       });
     return () => controller.abort();
-  }, [id]);
+  }, [id, live]);
 
   return load;
 }

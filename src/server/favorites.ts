@@ -22,6 +22,8 @@ export interface FavoriteRoutesOptions {
   statePath: string;
   /** Returns the current catalog. */
   scan: () => Promise<CatalogItem[]>;
+  /** Called after each successful mutation, to push `state-changed` to other tabs (#12). */
+  onStateChange?: () => void;
 }
 
 /**
@@ -40,21 +42,30 @@ export interface FavoriteRoutesOptions {
  * Errors: 400 bad body, 404 unknown favorite or section, 409 conflicting
  * request (deleting a non-empty default section) or a newer state file.
  */
-export function favoriteRoutes({ statePath, scan }: FavoriteRoutesOptions): Hono {
+export function favoriteRoutes({ statePath, scan, onStateChange }: FavoriteRoutesOptions): Hono {
   const app = new Hono();
   // All state access goes through this store, which runs reads and writes
   // one at a time so concurrent clicks can't clobber the file.
   const store = createStateStore(statePath, { onWarning: (message) => console.warn(message) });
 
-  /** Applies `change` to the state and responds with the resolved dashboard. */
-  async function respond(c: Context, change: (state: State, items: CatalogItem[]) => State, status: 200 | 201 = 200) {
+  /**
+   * Applies `change` to the state and responds with the resolved dashboard.
+   * Every caller except `GET /api/dashboard` is a mutation and announces it.
+   */
+  async function respond(
+    c: Context,
+    change: (state: State, items: CatalogItem[]) => State,
+    status: 200 | 201 = 200,
+    mutation = true,
+  ) {
     const items = await scan();
     // Keep each favorite's last-known snapshot current, for ghost cards.
     const state = await store.update((s) => change(refreshSnapshots(s, items), items));
+    if (mutation) onStateChange?.();
     return c.json(resolveDashboard(state, items, { homeDir: homedir() }) satisfies Dashboard, status);
   }
 
-  app.get('/api/dashboard', (c) => respond(c, (s) => s));
+  app.get('/api/dashboard', (c) => respond(c, (s) => s, 200, false));
 
   app.put('/api/favorites/:id', async (c) => {
     const id = c.req.param('id');
