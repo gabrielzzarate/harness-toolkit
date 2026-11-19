@@ -1210,3 +1210,268 @@ body {
   user-select: all;
   overflow-wrap: anywhere;
 }
+
+/* Team marketplace (#13) */
+
+.badge-installed {
+  color: #15803d;
+}
+
+.badge-not-installed {
+  color: var(--warning);
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge-installed {
+    color: #4ade80;
+  }
+}
+
+.team-status {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.team-status .card-origin {
+  margin: 0;
+}
+
+.team-install {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+}
+
+.team-install code {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.team-detail-install {
+  border-color: var(--warning);
+}
+
+.team-detail-heading {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+}
+
+.team-detail-installed {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.primary-button {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.first-run {
+  width: min(520px, calc(100vw - 32px));
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.first-run::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.first-run h2 {
+  margin: 0 0 6px;
+  font-size: 1.2rem;
+}
+
+.first-run p {
+  font-size: 0.875rem;
+}
+
+.first-run-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.first-run-actions button:not(.primary-button) {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.marketplace-options {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.marketplace-options label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.marketplace-option-name {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+
+.marketplace-option-source {
+  font-size: 0.8rem;
+}
+
+.marketplace-other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 6px 0 0 24px;
+}
+
+.marketplace-other label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+
+.marketplace-other input {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.settings {
+  max-width: 860px;
+}
+
+.settings h2 {
+  margin: 0 0 16px;
+}
+
+.settings-section {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.settings-section h3 {
+  margin: 0 0 4px;
+}
+
+.settings-section > p {
+  margin-top: 0;
+  font-size: 0.875rem;
+}
+
+.settings-current {
+  margin: 12px 0 4px;
+  font-size: 0.9rem;
+}
+
+.settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+
+.team-not-added,
+.team-ok {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.team-not-added {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.team-not-added p {
+  margin: 0;
+}
+
+.team-not-added strong {
+  color: var(--warning);
+}
+
+.team-plugins summary {
+  cursor: pointer;
+}
+
+.team-plugins ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.team-plugin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.team-plugin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-plugin-name {
+  font-family: var(--mono);
+}
+
+.team-ok a {
+  color: var(--accent);
+}
+
+.team-plugin-description,
+.team-plugin-note {
+  margin: 0;
+  font-size: 0.8rem;
+}

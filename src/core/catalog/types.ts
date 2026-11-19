@@ -31,6 +31,24 @@ export interface CatalogItem {
   plugin?: PluginOrigin;
   /** Set when `scope` is `project`: which project's `.claude/` folder holds the item. */
   project?: ProjectOrigin;
+  /**
+   * Set when the item comes from the configured team marketplace: always on
+   * `team`-scoped items (plugins not installed yet), and on `plugin`-scoped
+   * items whose plugin was installed from it.
+   */
+  team?: TeamOrigin;
+}
+
+/** The team marketplace plugin an item belongs to (#13). */
+export interface TeamOrigin {
+  /** The marketplace's name, e.g. `acme-plugins`. */
+  marketplace: string;
+  /** The plugin's name in the marketplace manifest (what you install). */
+  plugin: string;
+  /** Whether that plugin is in Claude Code's installed-plugins registry. */
+  installed: boolean;
+  /** `/plugin install <plugin>@<marketplace>`, to type in Claude Code. */
+  installCommand: string;
 }
 
 /** The project a `project`-scoped item comes from. */

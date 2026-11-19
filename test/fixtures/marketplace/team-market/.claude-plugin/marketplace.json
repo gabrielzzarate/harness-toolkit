@@ -1,0 +1,65 @@
+{
+  "name": "team-market",
+  "owner": {
+    "name": "Acme Platform Team"
+  },
+  "metadata": {
+    "description": "Acme's shared Claude Code plugins"
+  },
+  "plugins": [
+    {
+      "name": "planning",
+      "source": "./plugins/planning",
+      "description": "Plan before you build",
+      "category": "workflow"
+    },
+    {
+      "name": "shipping",
+      "source": "./plugins/shipping",
+      "description": "Ship it"
+    },
+    {
+      "name": "inline",
+      "source": "./plugins/inline",
+      "strict": false,
+      "skills": [
+        "./skills/only-this"
+      ]
+    },
+    {
+      "name": "broken-json",
+      "source": "./plugins/broken-json"
+    },
+    {
+      "name": "remote-tools",
+      "source": {
+        "source": "github",
+        "repo": "acme/remote-tools"
+      },
+      "description": "Lives in its own repo"
+    },
+    {
+      "name": "url-tools",
+      "source": {
+        "source": "url",
+        "url": "https://git.example.com/url-tools.git"
+      }
+    },
+    {
+      "name": "missing-folder",
+      "source": "./plugins/nope"
+    },
+    {
+      "name": "escapee",
+      "source": "../outside"
+    },
+    {
+      "description": "No name, so it's skipped"
+    },
+    {
+      "name": "planning",
+      "source": "./plugins/shipping",
+      "description": "Duplicate; the first one wins"
+    }
+  ]
+}

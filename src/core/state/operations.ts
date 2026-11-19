@@ -6,6 +6,7 @@ import {
   type ItemSnapshot,
   type Section,
   type State,
+  type TeamMarketplaceSetting,
 } from './types.js';
 
 /**
@@ -328,4 +329,23 @@ function arrayMove<T>(list: readonly T[], from: number, to: number): T[] {
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved as T);
   return next;
+}
+
+/**
+ * Sets the team marketplace, or `null` to have none (skipping the first-run
+ * picker counts). Names and sources are trimmed; a blank source is dropped.
+ * Throws `invalid` for a blank name. Setting the same value is a no-op.
+ */
+export function setTeamMarketplace(state: State, setting: TeamMarketplaceSetting | null): State {
+  let next: TeamMarketplaceSetting | null = null;
+  if (setting !== null) {
+    const name = typeof setting.name === 'string' ? setting.name.trim() : '';
+    if (!name) throw new StateOperationError('invalid', 'Marketplace name must not be blank');
+    const source = typeof setting.source === 'string' ? setting.source.trim() : '';
+    next = source ? { name, source } : { name };
+  }
+  const current = state.teamMarketplace;
+  if (current === null && next === null) return state;
+  if (current && next && current.name === next.name && current.source === next.source) return state;
+  return { ...state, teamMarketplace: next };
 }

@@ -11,6 +11,7 @@ import {
   refreshSnapshots,
   removeFavorite,
   renameSection,
+  setTeamMarketplace,
   snapshotOf,
   StateOperationError,
 } from './operations.js';
@@ -500,5 +501,47 @@ describe('moveFavorite', () => {
     const copy = structuredClone(start);
     moveFavorite(start, 'skill:user/a', 'work', 0);
     expect(start).toEqual(copy);
+  });
+});
+
+describe('setTeamMarketplace', () => {
+  it('starts unset, meaning never asked', () => {
+    expect(emptyState().teamMarketplace).toBeUndefined();
+  });
+
+  it('sets a trimmed name and source, dropping a blank source', () => {
+    expect(setTeamMarketplace(emptyState(), { name: ' acme ', source: ' acme/plugins ' }).teamMarketplace).toEqual({
+      name: 'acme',
+      source: 'acme/plugins',
+    });
+    expect(setTeamMarketplace(emptyState(), { name: 'acme', source: '  ' }).teamMarketplace).toEqual({ name: 'acme' });
+  });
+
+  it('records a skip as null', () => {
+    const state = setTeamMarketplace(emptyState(), null);
+    expect(state.teamMarketplace).toBeNull();
+    expect('teamMarketplace' in state).toBe(true);
+  });
+
+  it('replaces or clears an existing choice', () => {
+    const acme = setTeamMarketplace(emptyState(), { name: 'acme' });
+    expect(setTeamMarketplace(acme, { name: 'other' }).teamMarketplace).toEqual({ name: 'other' });
+    expect(setTeamMarketplace(acme, null).teamMarketplace).toBeNull();
+  });
+
+  it('returns the same state when nothing changes', () => {
+    const acme = setTeamMarketplace(emptyState(), { name: 'acme', source: 'acme/plugins' });
+    expect(setTeamMarketplace(acme, { name: 'acme', source: 'acme/plugins' })).toBe(acme);
+    const skipped = setTeamMarketplace(emptyState(), null);
+    expect(setTeamMarketplace(skipped, null)).toBe(skipped);
+  });
+
+  it('rejects a blank name and leaves favorites alone', () => {
+    expect(() => setTeamMarketplace(emptyState(), { name: '  ' })).toThrow(StateOperationError);
+    const start = addFavorite(emptyState(), 'skill:user/a', snapshot('a'), NOW);
+    expect(setTeamMarketplace(start, { name: 'acme' })).toMatchObject({
+      sections: start.sections,
+      favorites: start.favorites,
+    });
   });
 });

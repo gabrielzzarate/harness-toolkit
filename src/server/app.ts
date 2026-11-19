@@ -4,7 +4,10 @@ import { claudeConfigRoots, scanCatalogWithWarnings } from '../core/catalog/scan
 import type { CatalogResponse } from '../core/catalog/types.js';
 import { discoverProjects } from '../core/history/reader.js';
 import type { KnownProject, ProjectsResponse } from '../core/history/types.js';
+import { marketplaceFiles, readMarketplace, withTeamMarketplace } from '../core/marketplace/reader.js';
+import { createStateStore } from '../core/state/store.js';
 import { favoriteRoutes } from './favorites.js';
+import { settingsRoutes } from './settings.js';
 import { serveSpa } from './static.js';
 
 export interface AppOptions {
@@ -35,9 +38,18 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile }: AppOpt
   // now; live updates (#12) will cache the scan and refresh it when
   // ~/.claude changes.
   const roots = claudeConfigRoots(claudeDir);
+  // One store for every route, so its queue serializes all state writes.
+  const store = createStateStore(statePath, { onWarning: (message) => console.warn(message) });
+  const marketplaces = marketplaceFiles(claudeDir);
+  // The configured team marketplace (#13), or undefined when there is none.
+  const readTeam = async () => {
+    const setting = await store.read().then((state) => state.teamMarketplace, () => undefined);
+    return setting ? readMarketplace({ ...setting, ...marketplaces }) : undefined;
+  };
   const scan = async () => {
     const projectDirs = (await knownProjects()).map((project) => project.path);
-    return scanCatalogWithWarnings({ ...roots, projectDirs });
+    const [catalog, team] = await Promise.all([scanCatalogWithWarnings({ ...roots, projectDirs }), readTeam()]);
+    return withTeamMarketplace(catalog, team);
   };
   const scanItems = async () => (await scan()).items;
 
@@ -61,7 +73,8 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile }: AppOpt
     return c.json(item);
   });
 
-  app.route('/', favoriteRoutes({ statePath, scan: scanItems }));
+  app.route('/', favoriteRoutes({ statePath, scan: scanItems, store }));
+  app.route('/', settingsRoutes({ store, ...marketplaces }));
 
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 
