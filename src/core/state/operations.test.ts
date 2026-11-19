@@ -3,6 +3,12 @@ import type { CatalogItem } from '../catalog/types.js';
 import {
   addFavorite,
   createSection,
+  createWorkflow,
+  deleteWorkflow,
+  nextWorkflowName,
+  normalizeWorkflow,
+  personalWorkflowId,
+  updateWorkflow,
   deleteSection,
   emptyState,
   moveFavorite,
@@ -577,5 +583,230 @@ describe('setTeamMarketplace', () => {
       sections: start.sections,
       favorites: start.favorites,
     });
+  });
+});
+
+// ---- Personal workflows (#15) ----
+
+const LATER = new Date('2026-11-18T09:30:00.000Z');
+
+const PLAN = {
+  title: 'Plan to issues',
+  description: 'Idea to tracker.',
+  steps: [{ use: '/grill-me', notes: 'Stress-test it.' }, { use: '/to-prd' }, { use: '/to-issues' }],
+  body: 'Use it when the idea is fuzzy.',
+};
+
+function withPlan(): State {
+  return createWorkflow(emptyState(), PLAN, { now: NOW });
+}
+
+function errorOf(run: () => unknown): StateOperationError {
+  try {
+    run();
+  } catch (err) {
+    if (err instanceof StateOperationError) return err;
+    throw err;
+  }
+  throw new Error('Expected a StateOperationError');
+}
+
+describe('createWorkflow', () => {
+  it('stores the workflow under a slug of its title, with timestamps', () => {
+    const state = withPlan();
+    expect(state.workflows).toEqual({
+      'plan-to-issues': { ...PLAN, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() },
+    });
+    // Additive: the rest of the state is untouched and the version stays 1.
+    expect(state).toMatchObject({ version: 1, sections: [], favorites: {} });
+  });
+
+  it('does not mutate its input state', () => {
+    const before = emptyState();
+    createWorkflow(before, PLAN, { now: NOW });
+    expect(before).toEqual(emptyState());
+  });
+
+  it('makes the name unique when the slug is taken', () => {
+    let state = withPlan();
+    expect(nextWorkflowName(state, 'Plan to Issues!')).toBe('plan-to-issues-2');
+    state = createWorkflow(state, { ...PLAN, title: 'Plan to Issues!' });
+    state = createWorkflow(state, { ...PLAN, title: 'plan  to  issues' });
+    expect(Object.keys(state.workflows!)).toEqual(['plan-to-issues', 'plan-to-issues-2', 'plan-to-issues-3']);
+  });
+
+  it('slugs accents and symbols, falls back to "workflow", and caps the length', () => {
+    let state = createWorkflow(emptyState(), { ...PLAN, title: 'Café → Ship' });
+    state = createWorkflow(state, { ...PLAN, title: '🚀🚀' });
+    state = createWorkflow(state, { ...PLAN, title: 'a'.repeat(100) });
+    expect(Object.keys(state.workflows!)).toEqual(['cafe-ship', 'workflow', 'a'.repeat(60)]);
+  });
+
+  it('uses a requested name, refusing a taken or malformed one', () => {
+    const state = createWorkflow(emptyState(), PLAN, { name: 'my-plan' });
+    expect(Object.keys(state.workflows!)).toEqual(['my-plan']);
+    expect(errorOf(() => createWorkflow(state, PLAN, { name: 'my-plan' })).code).toBe('conflict');
+    for (const name of ['My Plan', 'my_plan', '-plan', 'plan-', 'a--b', '', '../etc', 'toString']) {
+      expect(errorOf(() => createWorkflow(state, PLAN, { name })).code).toBe('invalid');
+    }
+    // A name that happens to be an Object.prototype key is just a name.
+    expect(Object.keys(createWorkflow(state, PLAN, { name: 'constructor' }).workflows!)).toContain('constructor');
+  });
+
+  it('normalizes what it stores', () => {
+    const state = createWorkflow(emptyState(), {
+      title: '  Plan  ',
+      description: '  Idea\n  to tracker.  ',
+      steps: [
+        { use: '  /grill-me  ', notes: '  \n  Stress-test it.\n\n' },
+        { use: '/to-prd', notes: '   ' },
+      ],
+      body: '\n\n  Indented first line.\n\nMore.  \n\n',
+    });
+    const { createdAt: _c, updatedAt: _u, ...stored } = state.workflows!.plan!;
+    expect(stored).toEqual({
+      title: 'Plan',
+      description: 'Idea to tracker.',
+      steps: [{ use: '/grill-me', notes: 'Stress-test it.' }, { use: '/to-prd' }],
+      body: '  Indented first line.\n\nMore.',
+    });
+  });
+
+  it('requires a title and at least one step, each with a reference', () => {
+    const cases: [unknown, RegExp][] = [
+      [{ ...PLAN, title: '   ' }, /title/],
+      [{ ...PLAN, title: undefined }, /title/],
+      [{ ...PLAN, steps: [] }, /at least one step/],
+      [{ ...PLAN, steps: undefined }, /steps/],
+      [{ ...PLAN, steps: [{ use: ' ' }] }, /Step 1 needs an item/],
+      [{ ...PLAN, steps: [{ use: '/a' }, 'b'] }, /Step 2 must be/],
+      [{ ...PLAN, steps: [{ use: '/a', notes: 42 }] }, /notes must be text/],
+      [{ ...PLAN, description: 42 }, /description/],
+      [{ ...PLAN, body: ['x'] }, /body/],
+    ];
+    for (const [input, message] of cases) {
+      const error = errorOf(() => createWorkflow(emptyState(), input as typeof PLAN));
+      expect(error.code).toBe('invalid');
+      expect(error.message).toMatch(message);
+    }
+  });
+});
+
+describe('updateWorkflow', () => {
+  it('changes the title without changing the name', () => {
+    const state = updateWorkflow(withPlan(), 'plan-to-issues', { title: 'From idea to issues' }, LATER);
+    expect(Object.keys(state.workflows!)).toEqual(['plan-to-issues']);
+    expect(state.workflows!['plan-to-issues']).toMatchObject({
+      title: 'From idea to issues',
+      description: PLAN.description,
+      steps: PLAN.steps,
+      body: PLAN.body,
+      createdAt: NOW.toISOString(),
+      updatedAt: LATER.toISOString(),
+    });
+  });
+
+  it('changes the description and body', () => {
+    const state = updateWorkflow(withPlan(), 'plan-to-issues', { description: '', body: '## When\n\nAlways.' });
+    expect(state.workflows!['plan-to-issues']).toMatchObject({ description: '', body: '## When\n\nAlways.' });
+  });
+
+  it('reorders, adds, removes, and edits the notes of steps by replacing the list', () => {
+    const [grill, prd, issues] = PLAN.steps;
+    const steps = (state: State) => state.workflows!['plan-to-issues']!.steps;
+
+    const reordered = updateWorkflow(withPlan(), 'plan-to-issues', { steps: [prd!, grill!, issues!] });
+    expect(steps(reordered)).toEqual([
+      { use: '/to-prd' },
+      { use: '/grill-me', notes: 'Stress-test it.' },
+      { use: '/to-issues' },
+    ]);
+
+    const added = updateWorkflow(withPlan(), 'plan-to-issues', {
+      steps: [...PLAN.steps, { use: '@agent-reviewer', notes: 'Review it.' }],
+    });
+    expect(steps(added).at(-1)).toEqual({ use: '@agent-reviewer', notes: 'Review it.' });
+
+    const removed = updateWorkflow(withPlan(), 'plan-to-issues', { steps: [grill!, issues!] });
+    expect(steps(removed).map((step) => step.use)).toEqual(['/grill-me', '/to-issues']);
+
+    const notes = updateWorkflow(withPlan(), 'plan-to-issues', {
+      steps: [{ use: '/grill-me' }, { ...prd!, notes: 'Write it **tight**.' }, issues!],
+    });
+    expect(steps(notes)).toEqual([
+      { use: '/grill-me' },
+      { use: '/to-prd', notes: 'Write it **tight**.' },
+      { use: '/to-issues' },
+    ]);
+  });
+
+  it('is a no-op (same object) when nothing changes after normalizing', () => {
+    const state = withPlan();
+    expect(updateWorkflow(state, 'plan-to-issues', {})).toBe(state);
+    expect(updateWorkflow(state, 'plan-to-issues', { title: ' Plan to issues ', steps: PLAN.steps })).toBe(state);
+  });
+
+  it('validates like createWorkflow and leaves the state alone', () => {
+    const state = withPlan();
+    expect(errorOf(() => updateWorkflow(state, 'plan-to-issues', { title: '' })).code).toBe('invalid');
+    expect(errorOf(() => updateWorkflow(state, 'plan-to-issues', { steps: [] })).message).toMatch(/at least one step/);
+    expect(state.workflows!['plan-to-issues']!.title).toBe('Plan to issues');
+  });
+
+  it('throws not-found for an unknown name', () => {
+    expect(errorOf(() => updateWorkflow(withPlan(), 'nope', { title: 'x' })).code).toBe('not-found');
+    expect(errorOf(() => updateWorkflow(emptyState(), 'plan-to-issues', { title: 'x' })).code).toBe('not-found');
+    expect(errorOf(() => updateWorkflow(withPlan(), 'constructor', { title: 'x' })).code).toBe('not-found');
+  });
+});
+
+describe('deleteWorkflow', () => {
+  it('removes the workflow and frees its name', () => {
+    const state = deleteWorkflow(withPlan(), 'plan-to-issues');
+    expect(state.workflows).toEqual({});
+    expect(nextWorkflowName(state, 'Plan to issues')).toBe('plan-to-issues');
+  });
+
+  it('removes its favorite too, instead of leaving a ghost card', () => {
+    const id = personalWorkflowId('plan-to-issues');
+    expect(id).toBe('workflow:personal/plan-to-issues');
+    let state = withPlan();
+    state = addFavorite(state, 'skill:user/grill-me', snapshot('grill-me'), NOW);
+    state = addFavorite(
+      state,
+      id,
+      {
+        type: 'workflow',
+        scope: 'personal',
+        displayName: 'Plan to issues',
+        invocationName: 'plan-to-issues',
+        description: '',
+      },
+      NOW,
+    );
+
+    state = deleteWorkflow(state, 'plan-to-issues');
+    expect(Object.keys(state.favorites)).toEqual(['skill:user/grill-me']);
+    expect(state.sections).toEqual([{ id: 'default', name: 'Favorites', itemIds: ['skill:user/grill-me'] }]);
+  });
+
+  it('leaves other workflows and favorites alone', () => {
+    let state = createWorkflow(withPlan(), { ...PLAN, title: 'Ship it' });
+    state = addFavorite(state, 'skill:user/grill-me', snapshot('grill-me'), NOW);
+    state = deleteWorkflow(state, 'ship-it');
+    expect(Object.keys(state.workflows!)).toEqual(['plan-to-issues']);
+    expect(Object.keys(state.favorites)).toEqual(['skill:user/grill-me']);
+  });
+
+  it('throws not-found for an unknown name', () => {
+    expect(errorOf(() => deleteWorkflow(withPlan(), 'nope')).code).toBe('not-found');
+    expect(errorOf(() => deleteWorkflow(emptyState(), 'plan-to-issues')).code).toBe('not-found');
+  });
+});
+
+describe('normalizeWorkflow', () => {
+  it('is idempotent', () => {
+    const once = normalizeWorkflow({ ...PLAN, title: ' x ', body: '\n\nbody\n' });
+    expect(normalizeWorkflow(once)).toEqual(once);
   });
 });

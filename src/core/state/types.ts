@@ -1,5 +1,6 @@
-import type { ItemScope, ItemType } from '../catalog/types.js';
+import type { CatalogItem, ItemScope, ItemType } from '../catalog/types.js';
 import type { TeamMarketplaceSetting } from '../marketplace/types.js';
+import type { Workflow } from '../workflows/parser.js';
 
 export type { TeamMarketplaceSetting };
 
@@ -34,6 +35,28 @@ export interface State {
    * before it existed are still version 1.
    */
   teamMarketplace?: TeamMarketplaceSetting | null;
+  /**
+   * Personal workflows (#15), keyed by name: a slug made from the title at
+   * creation (`plan-to-issues`, `plan-to-issues-2`) that stays the same when
+   * the title changes, like section IDs. Each becomes the catalog item
+   * `workflow:personal/<name>` and exports as `<name>.md`. Optional, so files
+   * written before it existed are still version 1.
+   */
+  workflows?: Record<string, PersonalWorkflow>;
+}
+
+/**
+ * A personal workflow: the same structured `Workflow` the parser produces for
+ * team files, stored normalized (trimmed, no empty notes) so exporting it
+ * with `serializeWorkflow` and parsing the result gives back exactly this.
+ * Stored as fields rather than as the markdown text so the state file stays
+ * readable and hand-editable JSON, and each field is validated on its own.
+ */
+export interface PersonalWorkflow extends Workflow {
+  /** ISO timestamp of creation. */
+  createdAt: string;
+  /** ISO timestamp of the last change. */
+  updatedAt: string;
 }
 
 export interface Section {
@@ -74,4 +97,13 @@ export interface SnapshotPlugin {
   name: string;
   /** The marketplace it was installed from, when known. */
   marketplace?: string;
+}
+
+/** Response body of creating or updating a personal workflow (#15). */
+export interface WorkflowSaved {
+  name: string;
+  /** `workflow:personal/<name>` */
+  id: string;
+  /** The workflow's catalog item, with its steps resolved. */
+  item?: CatalogItem;
 }

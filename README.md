@@ -78,6 +78,21 @@ independently grabbable issues by the end of the session.
 
 Names resolve the way Claude Code does (a user item beats a plugin item of the same name; a bare name two plugins share needs its `plugin:` prefix). A step is **available** when it resolves to something you have installed, **not installed** when only your team marketplace has it (the step shows the install command), and **not found** when nothing matches. Problems in a file (malformed frontmatter, a step without `use`) show as warnings on its detail page; the workflow is still listed.
 
+## Personal workflows
+
+Create your own with **New workflow** in the header: give it a title, an optional one-line description and when/why prose, then add steps by searching the catalog. A picked item becomes its trigger syntax (`/grill-me`, `@agent-reviewer`), or its full ID for another workflow. Reorder steps by dragging or with the ↑/↓ buttons, and add markdown notes to any step. Each step shows live whether it resolves.
+
+Personal workflows are stored in the state file under `workflows`, keyed by a name made from the title when you create it (`plan-to-issues`, or `plan-to-issues-2` if taken). The name doesn't change when you retitle the workflow, so its catalog ID `workflow:personal/<name>`, favorites, and links stay put. They behave like team workflows: they're in the catalog and the ⌘K palette, can be favorited, and show up in "Used in workflows" lists. Deleting one also removes it from your dashboard.
+
+To propose one to your team, open it and click **Download .md** (or **Copy markdown**). The file is in the team workflow format above. Add it as `workflows/<name>.md` in the team marketplace repo and open a PR.
+
+| Endpoint | |
+| --- | --- |
+| `POST /api/workflows` | Create: `{ title, description?, body?, steps: [{ use, notes? }], name? }` |
+| `PUT /api/workflows/:name` | Update any of `title`, `description`, `body`, `steps` (the list replaces the old one) |
+| `DELETE /api/workflows/:name` | Delete it, and its favorite |
+| `GET /api/workflows/:name/export` | The workflow file, as a `<name>.md` download |
+
 ## Development
 
 ```sh

@@ -2,6 +2,8 @@ import type { CatalogItem, CatalogResponse } from '../core/catalog/types.js';
 import type { Dashboard } from '../core/dashboard/resolver.js';
 import type { ProjectsResponse } from '../core/history/types.js';
 import type { MarketplacesResponse, SettingsResponse, TeamMarketplaceSetting } from '../core/marketplace/types.js';
+import type { WorkflowInput } from '../core/state/operations.js';
+import type { WorkflowSaved } from '../core/state/types.js';
 
 export async function fetchCatalog(signal?: AbortSignal): Promise<CatalogResponse> {
   const res = await fetch('/api/catalog', { signal });
@@ -137,4 +139,41 @@ export async function fetchMarketplaces(signal?: AbortSignal): Promise<Marketpla
   const res = await fetch('/api/marketplaces', { signal });
   if (!res.ok) throw new Error(`Marketplaces request failed (${res.status})`);
   return res.json() as Promise<MarketplacesResponse>;
+}
+
+// ---- Personal workflows (#15) ----
+
+async function sendJson<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .then((json: { error?: string }) => json.error)
+      .catch(() => undefined);
+    throw new Error(error ?? `Request failed (${res.status})`);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** Creates a personal workflow, named after its title. Rejects with the server's validation message. */
+export function createWorkflow(workflow: WorkflowInput): Promise<WorkflowSaved> {
+  return sendJson('POST', '/api/workflows', workflow);
+}
+
+export function updateWorkflow(name: string, workflow: WorkflowInput): Promise<WorkflowSaved> {
+  return sendJson('PUT', `/api/workflows/${encodeURIComponent(name)}`, workflow);
+}
+
+/** Deletes a personal workflow, and its favorite if it had one. */
+export function deleteWorkflow(name: string): Promise<{ name: string; id: string }> {
+  return sendJson('DELETE', `/api/workflows/${encodeURIComponent(name)}`);
+}
+
+/** Downloads the workflow as `<name>.md`, in the team workflow format. */
+export function workflowExportUrl(name: string): string {
+  return `/api/workflows/${encodeURIComponent(name)}/export`;
 }

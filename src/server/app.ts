@@ -6,12 +6,18 @@ import { discoverProjects, readHistory, usageFromHistory } from '../core/history
 import type { KnownProject, ProjectsResponse, UsageResponse } from '../core/history/types.js';
 import { marketplaceFiles, readMarketplace, withTeamMarketplace } from '../core/marketplace/reader.js';
 import { createStateStore } from '../core/state/store.js';
-import { readTeamWorkflows, withWorkflows } from '../core/workflows/reader.js';
+import {
+  mergeWorkflowReads,
+  personalWorkflowSources,
+  readTeamWorkflows,
+  withWorkflows,
+} from '../core/workflows/reader.js';
 import { createEventHub, eventStream } from './events.js';
 import { favoriteRoutes } from './favorites.js';
 import { createLiveCatalog } from './live-catalog.js';
 import { settingsRoutes } from './settings.js';
 import { serveSpa } from './static.js';
+import { workflowRoutes } from './workflows.js';
 
 export interface AppOptions {
   /** The user-level Claude config dir to scan. */
@@ -31,7 +37,6 @@ export interface AppOptions {
   /** Aborting it stops the watchers and ends open event streams (clean shutdown). */
   signal?: AbortSignal;
 }
-
 
 /** Builds the HTTP app: a JSON API under /api plus the built SPA. */
 export function createApp({ claudeDir, webRoot, statePath, historyFile, watch = false, signal }: AppOptions): Hono {
@@ -53,16 +58,24 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile, watch = 
   // One store for every route, so its queue serializes all state writes.
   const store = createStateStore(statePath, { onWarning: (message) => console.warn(message) });
   const marketplaces = marketplaceFiles(claudeDir);
-  // The configured team marketplace (#13), or undefined when there is none.
-  const readTeam = async () => {
-    const setting = await store.read().then((state) => state.teamMarketplace, () => undefined);
-    return setting ? readMarketplace({ ...setting, ...marketplaces }) : undefined;
-  };
   const scan = async (): Promise<CatalogScan> => {
     const projectDirs = (await knownProjects()).map((project) => project.path);
-    const [catalog, team] = await Promise.all([scanCatalogWithWarnings({ ...roots, projectDirs }), readTeam()]);
-    // Team workflows (#14) resolve their steps against everything, team items included.
-    return withWorkflows(withTeamMarketplace(catalog, team), await readTeamWorkflows(team));
+    // An unreadable state file (say, from a newer version) just means no team
+    // marketplace and no personal workflows in the catalog.
+    const state = await store.read().catch(() => undefined);
+    // The configured team marketplace (#13), or undefined when there is none.
+    const setting = state?.teamMarketplace;
+    const [catalog, team] = await Promise.all([
+      scanCatalogWithWarnings({ ...roots, projectDirs }),
+      setting ? readMarketplace({ ...setting, ...marketplaces }) : undefined,
+    ]);
+    // Team (#14) and personal (#15) workflows resolve their steps against
+    // everything, team items and each other included.
+    const workflows = mergeWorkflowReads(await readTeamWorkflows(team), {
+      sources: personalWorkflowSources(state?.workflows, statePath),
+      warnings: [],
+    });
+    return withWorkflows(withTeamMarketplace(catalog, team), workflows);
   };
 
   // The latest scan, kept in memory and rescanned when ~/.claude changes (#12).
@@ -123,6 +136,20 @@ export function createApp({ claudeDir, webRoot, statePath, historyFile, watch = 
     settingsRoutes({
       store,
       ...marketplaces,
+      onChange: async () => {
+        await catalog.refresh();
+        stateChanged();
+      },
+    }),
+  );
+
+  // Personal workflows (#15) are part of the catalog: rescan after each
+  // change (announcing catalog-changed) and tell other tabs the state moved.
+  app.route(
+    '/',
+    workflowRoutes({
+      store,
+      items: async () => (await catalog.current()).items,
       onChange: async () => {
         await catalog.refresh();
         stateChanged();
