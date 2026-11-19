@@ -10,6 +10,8 @@ export interface SettingsRoutesOptions {
   store: StateStore;
   knownMarketplacesFile: string;
   installedPluginsFile: string;
+  /** Called after the setting is saved: rescan the catalog and notify other tabs (#12). */
+  onChange?: () => Promise<void> | void;
 }
 
 /**
@@ -21,7 +23,7 @@ export interface SettingsRoutesOptions {
  *
  * Errors: 400 bad body, 409 a state file from a newer version.
  */
-export function settingsRoutes({ store, knownMarketplacesFile, installedPluginsFile }: SettingsRoutesOptions): Hono {
+export function settingsRoutes({ store, knownMarketplacesFile, installedPluginsFile, onChange }: SettingsRoutesOptions): Hono {
   const app = new Hono();
 
   async function settingsOf(state: State): Promise<SettingsResponse> {
@@ -41,6 +43,7 @@ export function settingsRoutes({ store, knownMarketplacesFile, installedPluginsF
     if (!('teamMarketplace' in body)) throw invalid('Expected "teamMarketplace"');
     const setting = parseSetting(body.teamMarketplace);
     const state = await store.update((s) => setTeamMarketplace(s, setting));
+    await onChange?.();
     return c.json(await settingsOf(state));
   });
 
