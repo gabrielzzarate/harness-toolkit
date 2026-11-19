@@ -447,6 +447,7 @@ function SortableCard({ card, droppable }: { card: Card; droppable: boolean }) {
 }
 
 function DashboardCard({ card, handle, overlay }: { card: Card; handle?: ReactNode; overlay?: boolean }) {
+  if (card.missing) return <GhostCard card={card} handle={handle} overlay={overlay} />;
   return (
     <article className={overlay ? 'card dashboard-card is-overlay' : 'card dashboard-card'}>
       <header className="card-header">
@@ -471,6 +472,50 @@ function DashboardCard({ card, handle, overlay }: { card: Card; handle?: ReactNo
           <CopyButton text={card.trigger} />
         </div>
       )}
+    </article>
+  );
+}
+
+/**
+ * A favorite that's no longer in the catalog: greyed out, with its
+ * last-known name and origin, how to get it back, and an explicit Remove.
+ * No copy action, since the trigger wouldn't work. Still draggable.
+ */
+function GhostCard({ card, handle, overlay }: { card: Card; handle?: ReactNode; overlay?: boolean }) {
+  const { toggle, isPending } = useFavorites();
+  const info = card.unavailable;
+  return (
+    <article
+      className={overlay ? 'card dashboard-card is-unavailable is-overlay' : 'card dashboard-card is-unavailable'}
+      aria-label={`${card.displayName} (unavailable)`}
+    >
+      <header className="card-header">
+        {handle ?? (
+          <span className="drag-handle" aria-hidden="true">
+            ⠿
+          </span>
+        )}
+        <h3 className="dashboard-card-name">{card.displayName}</h3>
+        <span className="badge">{card.type}</span>
+      </header>
+      <p className="unavailable-status">
+        <span className="badge badge-unavailable">Unavailable</span>
+        {info?.origin && <span className="muted">{info.origin}</span>}
+      </p>
+      {info?.hint && <p className="unavailable-hint">{info.hint}</p>}
+      {info?.command && <code className="unavailable-command">{info.command}</code>}
+      <div className="dashboard-card-trigger">
+        {card.trigger ? <code className="muted">{card.trigger}</code> : <span />}
+        <button
+          type="button"
+          className="section-action danger"
+          disabled={isPending(card.id)}
+          onClick={() => void toggle(card.id)}
+          aria-label={`Remove ${card.displayName} from the dashboard`}
+        >
+          Remove
+        </button>
+      </div>
     </article>
   );
 }

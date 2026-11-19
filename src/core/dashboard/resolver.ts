@@ -15,10 +15,28 @@ export interface DashboardCard {
   /** What to type in Claude Code, e.g. `/grill-me`. Absent for workflows. */
   trigger?: string;
   /**
-   * True when the item is no longer in the catalog. The card's fields then
-   * come from the last-known snapshot in the state file.
+   * True when the item is no longer in the catalog (a ghost card). The
+   * card's fields then come from the last-known snapshot in the state file,
+   * and `unavailable` says where it came from and how to get it back.
    */
   missing: boolean;
+  /** Present exactly when `missing` is true. */
+  unavailable?: Unavailable;
+}
+
+/** Where a missing favorite came from and how to get it back. */
+export interface Unavailable {
+  /** Human-readable origin, e.g. `Plugin toolkit (from acme-marketplace)`. */
+  origin: string;
+  /** How to get the item back, when its origin says enough to tell. */
+  hint?: string;
+  /** A command to run in Claude Code to reinstall it, e.g. `/plugin install toolkit@acme-marketplace`. */
+  command?: string;
+}
+
+export interface ResolveOptions {
+  /** The user's home directory; paths under it are shown as `~/…` in hints. */
+  homeDir?: string;
 }
 
 export interface DashboardSection {
@@ -37,10 +55,17 @@ export interface Dashboard {
 
 /**
  * Joins the state with the current catalog. Sections and cards keep the
- * order stored in the state. A favorite whose ID isn't in the catalog is
- * kept as a `missing` card built from its last-known snapshot.
+ * order stored in the state. A favorite whose ID isn't in the catalog
+ * becomes a ghost card (`missing`) built from its last-known snapshot, with
+ * a reinstall hint where the origin is known. Presence is decided only by
+ * the catalog, so a ghost turns back into a normal card as soon as its item
+ * reappears.
  */
-export function resolveDashboard(state: State, items: readonly CatalogItem[]): Dashboard {
+export function resolveDashboard(
+  state: State,
+  items: readonly CatalogItem[],
+  options: ResolveOptions = {},
+): Dashboard {
   const byId = new Map(items.map((item) => [item.id, item]));
 
   const sections = state.sections.map((section) => ({
@@ -48,8 +73,9 @@ export function resolveDashboard(state: State, items: readonly CatalogItem[]): D
     name: section.name,
     cards: section.itemIds.map((id) => {
       const item = byId.get(id);
-      if (item) return toCard(id, item, false);
-      return toCard(id, state.favorites[id]?.snapshot ?? unknownSnapshot(id), true);
+      if (item) return toCard(id, item);
+      const snapshot = state.favorites[id]?.snapshot ?? unknownSnapshot(id);
+      return { ...toCard(id, snapshot), missing: true, unavailable: unavailable(id, snapshot, options) };
     }),
   }));
 
@@ -59,7 +85,7 @@ export function resolveDashboard(state: State, items: readonly CatalogItem[]): D
   };
 }
 
-function toCard(id: string, source: ItemSnapshot, missing: boolean): DashboardCard {
+function toCard(id: string, source: ItemSnapshot): DashboardCard {
   return {
     id,
     type: source.type,
@@ -68,8 +94,87 @@ function toCard(id: string, source: ItemSnapshot, missing: boolean): DashboardCa
     invocationName: source.invocationName,
     description: oneLine(source.description),
     trigger: triggerSyntax(source),
-    missing,
+    missing: false,
   };
+}
+
+/** Origin and reinstall hint for a ghost card. Tolerates hand-edited snapshots. */
+function unavailable(id: string, snapshot: ItemSnapshot, { homeDir }: ResolveOptions): Unavailable {
+  const sourcePath = typeof snapshot.sourcePath === 'string' && snapshot.sourcePath ? snapshot.sourcePath : undefined;
+  const shown = sourcePath && homeDir ? tildify(sourcePath, homeDir) : sourcePath;
+
+  switch (snapshot.scope) {
+    case 'user': {
+      const path = shown ?? conventionalUserPath(id, snapshot.type);
+      return {
+        origin: 'Your Claude config',
+        hint: path
+          ? `Restore ${path} to bring it back. If you renamed it, favorite the new name and remove this card.`
+          : undefined,
+      };
+    }
+    case 'plugin': {
+      const plugin = isRecord(snapshot.plugin) ? snapshot.plugin : undefined;
+      const name = typeof plugin?.name === 'string' && plugin.name ? plugin.name : pluginFromId(id);
+      const marketplace = typeof plugin?.marketplace === 'string' && plugin.marketplace ? plugin.marketplace : undefined;
+      if (!name) return { origin: 'A plugin' };
+      if (!marketplace) {
+        return {
+          origin: `Plugin ${name}`,
+          hint: `Reinstall the ${name} plugin from its marketplace with /plugin.`,
+        };
+      }
+      return {
+        origin: `Plugin ${name} (from ${marketplace})`,
+        hint: `Reinstall the ${name} plugin to bring it back.`,
+        command: `/plugin install ${name}@${marketplace}`,
+      };
+    }
+    case 'project':
+      return {
+        origin: 'A project',
+        hint: shown ? `Restore ${shown}, or check that the project still exists.` : undefined,
+      };
+    case 'team':
+      return { origin: 'Team marketplace', hint: 'It is no longer listed in the team marketplace.' };
+    case 'personal':
+      return { origin: 'Your personal workflows', hint: 'This personal workflow was deleted.' };
+    default:
+      return { origin: 'Unknown' };
+  }
+}
+
+/**
+ * Where a user-scope item lives by convention, for snapshots saved before
+ * they recorded the file path. User IDs are `type:user/<path in config dir>`.
+ */
+function conventionalUserPath(id: string, type: ItemType): string | undefined {
+  const qualified = /^[a-z]+:user\/(.+)$/.exec(id)?.[1];
+  if (!qualified) return undefined;
+  switch (type) {
+    case 'skill':
+      return `~/.claude/skills/${qualified}/SKILL.md`;
+    case 'command':
+      return `~/.claude/commands/${qualified}.md`;
+    case 'agent':
+      return `~/.claude/agents/${qualified}.md`;
+    case 'workflow':
+      return undefined;
+  }
+}
+
+/** The plugin namespace in a plugin ID: `skill:plugin/<plugin>:<name>`. */
+function pluginFromId(id: string): string | undefined {
+  return /^[a-z]+:plugin\/([^:/]+):/.exec(id)?.[1];
+}
+
+function tildify(path: string, homeDir: string): string {
+  const home = homeDir.replace(/\/+$/, '');
+  return home && path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function oneLine(text: string): string {

@@ -143,7 +143,35 @@ describe('snapshotOf', () => {
       displayName: 'grill-me',
       invocationName: 'grill-me',
       description: 'About grill-me',
+      sourcePath: '/claude/skills/grill-me/SKILL.md',
     });
+  });
+
+  it('records the plugin and marketplace of a plugin item', () => {
+    const pluginItem = {
+      ...item('grilling', {
+        id: 'skill:plugin/mattpocock-skills:grilling',
+        scope: 'plugin',
+        invocationName: 'mattpocock-skills:grilling',
+      }),
+      plugin: { name: 'mattpocock-skills', marketplace: 'mattpocock', version: '1.0.0', enabled: true },
+    };
+
+    expect(snapshotOf(pluginItem)).toMatchObject({
+      scope: 'plugin',
+      plugin: { name: 'mattpocock-skills', marketplace: 'mattpocock' },
+    });
+    expect(snapshotOf(pluginItem).plugin).toEqual({ name: 'mattpocock-skills', marketplace: 'mattpocock' });
+  });
+
+  it('falls back to the plugin namespace in the ID when the item has no plugin details', () => {
+    const pluginItem = item('grilling', {
+      id: 'skill:plugin/mattpocock-skills:grilling',
+      scope: 'plugin',
+      invocationName: 'mattpocock-skills:grilling',
+    });
+
+    expect(snapshotOf(pluginItem).plugin).toEqual({ name: 'mattpocock-skills' });
   });
 });
 
@@ -155,8 +183,16 @@ describe('refreshSnapshots', () => {
 
     expect(state.favorites['skill:user/a']).toEqual({
       addedAt: NOW.toISOString(),
-      snapshot: { ...snapshot('a'), description: 'New words' },
+      snapshot: { ...snapshot('a'), description: 'New words', sourcePath: '/claude/skills/a/SKILL.md' },
     });
+  });
+
+  it('fills in origin details missing from snapshots saved before they existed', () => {
+    const start = addFavorite(emptyState(), 'skill:user/a', snapshot('a'), NOW);
+
+    const state = refreshSnapshots(start, [item('a')]);
+
+    expect(state.favorites['skill:user/a']?.snapshot.sourcePath).toBe('/claude/skills/a/SKILL.md');
   });
 
   it('keeps the last-known snapshot of favorites missing from the catalog', () => {

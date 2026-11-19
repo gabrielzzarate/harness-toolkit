@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import { Hono, type Context } from 'hono';
 import type { CatalogItem } from '../core/catalog/types.js';
 import { resolveDashboard, type Dashboard } from '../core/dashboard/resolver.js';
@@ -50,7 +51,7 @@ export function favoriteRoutes({ statePath, scan }: FavoriteRoutesOptions): Hono
     const items = await scan();
     // Keep each favorite's last-known snapshot current, for ghost cards.
     const state = await store.update((s) => change(refreshSnapshots(s, items), items));
-    return c.json(resolveDashboard(state, items) satisfies Dashboard, status);
+    return c.json(resolveDashboard(state, items, { homeDir: homedir() }) satisfies Dashboard, status);
   }
 
   app.get('/api/dashboard', (c) => respond(c, (s) => s));
