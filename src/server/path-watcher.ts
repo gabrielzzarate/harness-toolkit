@@ -13,8 +13,9 @@ export interface PathWatcherOptions {
   onChange: (path: string) => void;
   /**
    * Folders that may be watched as an *anchor*: the parent of a target, so the
-   * target being created, deleted, or replaced is noticed. Anchors are never
-   * placed outside these roots (watching e.g. your home folder would be noisy).
+   * target being created, deleted, or replaced is noticed. Anchors stay inside
+   * these roots (watching e.g. your home folder would be noisy), except that a
+   * missing root is anchored on its parent, filtered to the root's name only.
    */
   anchorRoots: string[];
   /** Changes below a folder target whose relative path matches are dropped. */
@@ -148,11 +149,16 @@ function planWatches(targets: WatchTarget[], anchorRoots: string[]): Map<string,
     }
   }
 
-  /** Watches the nearest existing ancestor of `path`, filtered to the next segment toward it. */
+  /**
+   * Watches the nearest existing ancestor of `path`, filtered to the next
+   * segment toward it. If an anchor root itself is missing, its parent is
+   * watched, filtered to just the root's name (e.g. `~/.claude` on a machine
+   * where Claude Code hasn't run yet); nothing else in that parent is reported.
+   */
   function anchor(path: string) {
     let child = path;
     let parent = dirname(path);
-    while (parent !== child && anchorRoots.some((root) => isInside(root, parent))) {
+    while (parent !== child && anchorRoots.some((root) => isInside(root, child))) {
       if (kindOf(parent) === 'dir') return add(parent, false, basename(child));
       child = parent;
       parent = dirname(parent);
