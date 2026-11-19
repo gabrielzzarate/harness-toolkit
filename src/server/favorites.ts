@@ -14,7 +14,7 @@ import {
   snapshotOf,
   StateOperationError,
 } from '../core/state/operations.js';
-import { createStateStore, StateVersionError } from '../core/state/store.js';
+import { createStateStore, StateVersionError, type StateStore } from '../core/state/store.js';
 import type { State } from '../core/state/types.js';
 
 export interface FavoriteRoutesOptions {
@@ -22,6 +22,8 @@ export interface FavoriteRoutesOptions {
   statePath: string;
   /** Returns the current catalog. */
   scan: () => Promise<CatalogItem[]>;
+  /** The store to use, when other routes share it. Defaults to one opened on `statePath`. */
+  store?: StateStore;
 }
 
 /**
@@ -40,11 +42,11 @@ export interface FavoriteRoutesOptions {
  * Errors: 400 bad body, 404 unknown favorite or section, 409 conflicting
  * request (deleting a non-empty default section) or a newer state file.
  */
-export function favoriteRoutes({ statePath, scan }: FavoriteRoutesOptions): Hono {
+export function favoriteRoutes({ statePath, scan, store: shared }: FavoriteRoutesOptions): Hono {
   const app = new Hono();
   // All state access goes through this store, which runs reads and writes
   // one at a time so concurrent clicks can't clobber the file.
-  const store = createStateStore(statePath, { onWarning: (message) => console.warn(message) });
+  const store = shared ?? createStateStore(statePath, { onWarning: (message) => console.warn(message) });
 
   /** Applies `change` to the state and responds with the resolved dashboard. */
   async function respond(c: Context, change: (state: State, items: CatalogItem[]) => State, status: 200 | 201 = 200) {
@@ -124,7 +126,7 @@ function badRequest(message: string): StateOperationError {
 }
 
 /** The JSON body as an object; an empty body is `{}`. */
-async function readBody(c: Context): Promise<Record<string, unknown>> {
+export async function readBody(c: Context): Promise<Record<string, unknown>> {
   const text = await c.req.text();
   if (!text.trim()) return {};
   let body: unknown;

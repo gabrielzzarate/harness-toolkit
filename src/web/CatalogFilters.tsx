@@ -19,6 +19,11 @@ const SOURCE_LABEL: Record<ItemScope, string> = {
   personal: 'personal',
 };
 
+/** Install status filter for team marketplace items (#13): `yes`, `no`, or `''` for any. */
+export type InstalledFilter = '' | 'yes' | 'no';
+
+const INSTALLED_LABEL: Record<Exclude<InstalledFilter, ''>, string> = { yes: 'installed', no: 'not installed' };
+
 export interface CatalogFilterState {
   /** Selected types. Empty means "all types". */
   types: Set<ItemType>;
@@ -30,6 +35,8 @@ export interface CatalogFilterState {
    */
   project: string;
   query: string;
+  /** Narrows to team marketplace items that are (`yes`) or aren't (`no`) installed. */
+  installed: InstalledFilter;
 }
 
 function parseList<T extends string>(value: string | null, allowed: readonly T[]): Set<T> {
@@ -54,6 +61,7 @@ export function useCatalogFilters(): [CatalogFilterState, (next: CatalogFilterSt
     sources: parseList(params.get('source'), FILTER_SOURCES),
     project: params.get('project') ?? '',
     query: params.get('q') ?? '',
+    installed: parseInstalled(params.get('installed')),
   };
 
   function update(next: CatalogFilterState) {
@@ -64,10 +72,25 @@ export function useCatalogFilters(): [CatalogFilterState, (next: CatalogFilterSt
     else nextParams.delete('project');
     if (next.query) nextParams.set('q', next.query);
     else nextParams.delete('q');
+    if (next.installed) nextParams.set('installed', next.installed);
+    else nextParams.delete('installed');
     setParams(nextParams, { replace: true });
   }
 
   return [state, update];
+}
+
+function parseInstalled(value: string | null): InstalledFilter {
+  return value === 'yes' || value === 'no' ? value : '';
+}
+
+/**
+ * Whether an item belongs under a source chip. `team` covers the team
+ * marketplace's items whether or not they're installed (installed ones are
+ * also `plugin` items).
+ */
+function inSource(item: CatalogItem, source: ItemScope): boolean {
+  return item.scope === source || (source === 'team' && item.team !== undefined);
 }
 
 /** Case-insensitive match on the item's names, description, plugin, and project. */
@@ -96,17 +119,31 @@ function availableIn(item: CatalogItem, project: string): boolean {
  * Each chip group's counts reflect everything except that group, so a chip's
  * count is what you'd see by selecting it.
  */
-export function filterCatalog(items: CatalogItem[], { types, sources, project, query }: CatalogFilterState) {
+export function filterCatalog(items: CatalogItem[], { types, sources, project, query, installed }: CatalogFilterState) {
   const searched = items.filter((item) => availableIn(item, project) && matchesQuery(item, query));
   const typeOk = (item: CatalogItem) => types.size === 0 || types.has(item.type);
-  const sourceOk = (item: CatalogItem) => sources.size === 0 || sources.has(item.scope);
+  const sourceOk = (item: CatalogItem) => sources.size === 0 || [...sources].some((source) => inSource(item, source));
+  const installOk = (item: CatalogItem) =>
+    !installed || (item.team !== undefined && item.team.installed === (installed === 'yes'));
+
+  const sourceCounts = countBy(searched.filter((item) => typeOk(item) && installOk(item)), (item) => item.scope);
+  const installedTeamItems = searched.filter((item) => typeOk(item) && installOk(item) && item.scope !== 'team' && item.team);
+  if (installedTeamItems.length > 0) sourceCounts.set('team', (sourceCounts.get('team') ?? 0) + installedTeamItems.length);
+  const teamItems = searched.filter((item) => item.team && typeOk(item) && sourceOk(item));
 
   return {
-    visible: searched.filter((item) => typeOk(item) && sourceOk(item)),
-    counts: countBy(searched.filter(sourceOk), (item) => item.type),
-    sourceCounts: countBy(searched.filter(typeOk), (item) => item.scope),
+    visible: searched.filter((item) => typeOk(item) && sourceOk(item) && installOk(item)),
+    counts: countBy(searched.filter((item) => sourceOk(item) && installOk(item)), (item) => item.type),
+    sourceCounts,
     /** Sources present in the whole catalog, in display order. */
-    availableSources: FILTER_SOURCES.filter((source) => items.some((item) => item.scope === source)),
+    availableSources: FILTER_SOURCES.filter((source) => items.some((item) => inSource(item, source))),
+    /** Team items per install status, after the other filters; empty when there are no team items. */
+    installCounts: items.some((item) => item.team)
+      ? new Map<Exclude<InstalledFilter, ''>, number>([
+          ['yes', teamItems.filter((item) => item.team?.installed).length],
+          ['no', teamItems.filter((item) => !item.team?.installed).length],
+        ])
+      : new Map<Exclude<InstalledFilter, ''>, number>(),
   };
 }
 
@@ -122,6 +159,7 @@ export function CatalogFilters({
   counts,
   sourceCounts,
   availableSources,
+  installCounts = new Map(),
   projects,
   onChange,
 }: {
@@ -131,6 +169,8 @@ export function CatalogFilters({
   /** Items per source after the search and type filter are applied. */
   sourceCounts: Map<ItemScope, number>;
   availableSources: ItemScope[];
+  /** Team marketplace items per install status; no chips when empty. */
+  installCounts?: Map<Exclude<InstalledFilter, ''>, number>;
   /** Projects to offer in the "available in" picker. */
   projects: KnownProject[];
   onChange: (next: CatalogFilterState) => void;
@@ -190,6 +230,22 @@ export function CatalogFilters({
             >
               {SOURCE_LABEL[source]}
               <span className="filter-chip-count">{sourceCounts.get(source) ?? 0}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {installCounts.size > 0 && (
+        <div className="filter-chips" role="group" aria-label="Filter team marketplace items by install status">
+          {(['yes', 'no'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="filter-chip filter-chip-installed"
+              aria-pressed={state.installed === value}
+              onClick={() => onChange({ ...state, installed: state.installed === value ? '' : value })}
+            >
+              {INSTALLED_LABEL[value]}
+              <span className="filter-chip-count">{installCounts.get(value) ?? 0}</span>
             </button>
           ))}
         </div>

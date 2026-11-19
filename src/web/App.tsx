@@ -4,6 +4,8 @@ import { ItemDetailPage } from './ItemDetailPage.js';
 import { DashboardPage } from './DashboardPage.js';
 import { CommandPalette } from './CommandPalette.js';
 import { UsagePage } from './UsagePage.js';
+import { SettingsPage } from './SettingsPage.js';
+import { FirstRunPicker } from './TeamMarketplace.js';
 
 /**
  * Routes (from the PRD):
@@ -11,6 +13,7 @@ import { UsagePage } from './UsagePage.js';
  *   /catalog     Catalog grid
  *   /items/:id   Item detail (ID is URL-encoded)
  *   /usage       Usage stats from prompt history
+ *   /settings    Settings (team marketplace)
  */
 export function App() {
   return (
@@ -24,6 +27,7 @@ export function App() {
             </NavLink>
             <NavLink to="/catalog">Catalog</NavLink>
             <NavLink to="/usage">Usage</NavLink>
+            <NavLink to="/settings">Settings</NavLink>
           </nav>
           <CommandPalette />
         </header>
@@ -33,9 +37,11 @@ export function App() {
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/items/:id" element={<ItemDetailPage />} />
             <Route path="/usage" element={<UsagePage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<p className="muted">Page not found.</p>} />
           </Routes>
         </main>
+        <FirstRunPicker />
       </div>
     </BrowserRouter>
   );

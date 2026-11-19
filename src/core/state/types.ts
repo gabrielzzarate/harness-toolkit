@@ -1,4 +1,7 @@
 import type { ItemScope, ItemType } from '../catalog/types.js';
+import type { TeamMarketplaceSetting } from '../marketplace/types.js';
+
+export type { TeamMarketplaceSetting };
 
 /** The schema version this build reads and writes. */
 export const STATE_VERSION = 1;
@@ -25,6 +28,12 @@ export interface State {
   sections: Section[];
   /** Per-favorite data, keyed by catalog item ID. */
   favorites: Record<string, Favorite>;
+  /**
+   * The team marketplace (#13). Absent: never asked, so the UI shows the
+   * first-run picker. `null`: skipped or cleared. Optional, so files written
+   * before it existed are still version 1.
+   */
+  teamMarketplace?: TeamMarketplaceSetting | null;
 }
 
 export interface Section {
