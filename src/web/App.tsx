@@ -2,6 +2,7 @@ import { BrowserRouter, NavLink, Route, Routes } from 'react-router';
 import { CatalogPage } from './CatalogPage.js';
 import { ItemDetailPage } from './ItemDetailPage.js';
 import { DashboardPage } from './DashboardPage.js';
+import { CommandPalette } from './CommandPalette.js';
 
 /**
  * Routes (from the PRD):
@@ -21,6 +22,7 @@ export function App() {
             </NavLink>
             <NavLink to="/catalog">Catalog</NavLink>
           </nav>
+          <CommandPalette />
         </header>
         <main>
           <Routes>
