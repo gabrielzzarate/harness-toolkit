@@ -27,16 +27,19 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { categoryLabel } from '../core/categories/categories.js';
 import type { DashboardCard as Card, Dashboard, DashboardSection } from '../core/dashboard/resolver.js';
 import { DEFAULT_SECTION_ID, DEFAULT_SECTION_NAME } from '../core/state/types.js';
-import { CopyButton } from './CopyButton.js';
+import { DashboardItemModal, useItemModal } from './DashboardItemModal.js';
 import { useFavorites } from './favorites.js';
 import { StarButton } from './StarButton.js';
 import { SuggestedFavorites } from './SuggestedFavorites.js';
-import { itemPath, stepCountLabel } from './Workflows.js';
+import { useUsage } from './usage.js';
+import { stepCountLabel } from './Workflows.js';
 
 export function DashboardPage() {
   const { load } = useFavorites();
+  const usage = useUsage();
   if (load.status === 'loading') return <p className="muted">Loading dashboard…</p>;
   if (load.status === 'error') return <p className="error">{load.message}</p>;
 
@@ -56,6 +59,7 @@ export function DashboardPage() {
       <SuggestedFavorites />
       <DashboardBoard dashboard={load.dashboard} />
       <AddSectionForm />
+      <DashboardItemModal dashboard={load.dashboard} usage={usage} />
     </>
   );
 }
@@ -459,28 +463,55 @@ function DashboardCard({ card, handle, overlay }: { card: Card; handle?: ReactNo
             ⠿
           </span>
         )}
-        <h3 className="dashboard-card-name">{card.displayName}</h3>
+        <CardName card={card} overlay={overlay} />
         <span className="badge">{card.type}</span>
         <StarButton id={card.id} name={card.displayName} />
       </header>
+      {card.source && <p className="dashboard-card-source">from {card.source}</p>}
       <p
         className={card.description ? 'dashboard-card-description' : 'dashboard-card-description muted'}
-        title={card.description || undefined}
       >
         {card.description || 'No description'}
       </p>
       {card.trigger && (
         <div className="dashboard-card-trigger">
           <code>{card.trigger}</code>
-          <CopyButton text={card.trigger} />
         </div>
       )}
       {card.stepCount !== undefined && (
-        <Link to={itemPath(card.id)} className="dashboard-card-steps">
-          {stepCountLabel(card.stepCount)} →
-        </Link>
+        <p className="dashboard-card-trigger dashboard-card-steps">{stepCountLabel(card.stepCount)}</p>
+      )}
+      {card.category && (
+        <footer className="dashboard-card-footer">
+          <span className="category-tag">{categoryLabel(card.category)}</span>
+        </footer>
       )}
     </article>
+  );
+}
+
+/**
+ * The card's title. Outside a drag overlay it's a button that opens the
+ * details modal, stretched over the whole card so a click anywhere opens it.
+ */
+function CardName({ card, overlay }: { card: Card; overlay?: boolean }) {
+  const { open } = useItemModal();
+  return (
+    <h3 className="dashboard-card-name">
+      {overlay ? (
+        card.displayName
+      ) : (
+        <button
+          type="button"
+          className="dashboard-card-open"
+          aria-haspopup="dialog"
+          title={`Show details for ${card.displayName}`}
+          onClick={() => open(card.id)}
+        >
+          {card.displayName}
+        </button>
+      )}
+    </h3>
   );
 }
 
@@ -503,7 +534,7 @@ function GhostCard({ card, handle, overlay }: { card: Card; handle?: ReactNode; 
             ⠿
           </span>
         )}
-        <h3 className="dashboard-card-name">{card.displayName}</h3>
+        <CardName card={card} overlay={overlay} />
         <span className="badge">{card.type}</span>
       </header>
       <p className="unavailable-status">

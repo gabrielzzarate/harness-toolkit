@@ -124,6 +124,26 @@ describe('scanCatalog: plugin items', () => {
     expect(new Set(items.map((item) => item.plugin?.name))).toEqual(new Set(['toolkit']));
   });
 
+  it('records when the plugin was installed and last updated, from the registry', async () => {
+    const plugins = await writeRegistry({
+      'toolkit@market': install('toolkit', {
+        installedAt: '2026-10-16T14:48:50.131Z',
+        lastUpdated: '2026-11-02T09:00:00.000Z',
+      }),
+      'curated-pkg@other': install('curated', { installedAt: 'not a date', lastUpdated: 42 }),
+    });
+    const { byId } = await scan({ plugins });
+
+    expect(byId.get('skill:plugin/toolkit:plugin-skill')?.plugin).toMatchObject({
+      installedAt: '2026-10-16T14:48:50.131Z',
+      lastUpdated: '2026-11-02T09:00:00.000Z',
+    });
+    // Missing or unparseable timestamps are left out.
+    const curated = byId.get('skill:plugin/curated:listed')?.plugin;
+    expect(curated).not.toHaveProperty('installedAt');
+    expect(curated).not.toHaveProperty('lastUpdated');
+  });
+
   it('falls back to the registry name when the plugin has no manifest', async () => {
     const plugins = await writeRegistry({ 'no-manifest@market': install('no-manifest') });
     const { items, warnings } = await scan({ plugins });

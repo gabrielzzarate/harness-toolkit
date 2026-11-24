@@ -179,7 +179,7 @@ function PersonalWorkflowActions({ item }: { item: CatalogItem }) {
   );
 }
 
-function WorkflowStepRow({ step, number }: { step: ResolvedStep; number: number }) {
+export function WorkflowStepRow({ step, number }: { step: ResolvedStep; number: number }) {
   return (
     <li className={`workflow-step is-${step.status}`}>
       <span className="workflow-step-number" aria-hidden="true">
