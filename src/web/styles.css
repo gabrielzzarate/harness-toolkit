@@ -605,9 +605,246 @@ body {
 .dashboard-card-description {
   margin: 0;
   font-size: 0.875rem;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+/* The title button stretches over the card, so a click anywhere opens the details modal. */
+.card .dashboard-card-open {
+  position: static;
+  z-index: auto;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dashboard-card-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.dashboard-card-open:focus-visible {
+  outline: none;
+}
+
+.dashboard-card:has(.dashboard-card-open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dashboard-card-source {
+  margin: -4px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.dashboard-card-steps {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.dashboard-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+
+.category-tag {
+  font-size: 0.72rem;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ---- Dashboard details modal ---- */
+
+.item-modal {
+  width: min(680px, calc(100% - 32px));
+  max-height: calc(100% - 64px);
+  margin: 48px auto auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.22);
+}
+
+.item-modal::backdrop {
+  background: rgb(28 28 26 / 0.42);
+}
+
+.item-modal-body {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.item-modal-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.item-modal-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-modal-heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.item-modal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.item-modal-close {
+  display: inline-flex;
+  padding: 6px;
+  margin: -6px -6px 0 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.item-modal-close:hover {
+  color: var(--text);
+  background: var(--badge-bg);
+}
+
+.item-modal-close:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.item-modal-description,
+.item-modal-hint-text {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.item-modal-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.item-modal-trigger code {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.item-modal-hint {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+}
+
+.item-modal-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.item-modal-columns p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.item-modal-figures {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.item-modal-figures dt,
+.item-modal-dates dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.item-modal-figures dd,
+.item-modal-dates dd {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.item-modal-dates {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item-modal-instructions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.item-modal-lines {
+  font-size: 0.8rem;
+}
+
+.item-modal-markdown {
+  flex-basis: 100%;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.item-modal-path {
+  flex-basis: 100%;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.item-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.item-modal-remove {
+  margin-left: auto;
 }
 
 .dashboard-card-trigger {
@@ -1779,17 +2016,6 @@ body {
 
 .workflow-card-missing {
   color: var(--warning);
-}
-
-.dashboard-card-steps {
-  align-self: flex-start;
-  font-size: 0.8rem;
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.dashboard-card-steps:hover {
-  text-decoration: underline;
 }
 
 .workflow-steps {

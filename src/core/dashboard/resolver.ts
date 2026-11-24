@@ -1,3 +1,4 @@
+import type { CategoryId } from '../categories/categories.js';
 import { triggerSyntax } from '../catalog/trigger.js';
 import type { CatalogItem, ItemScope, ItemType } from '../catalog/types.js';
 import type { ItemSnapshot, State } from '../state/types.js';
@@ -16,6 +17,16 @@ export interface DashboardCard {
   trigger?: string;
   /** For a workflow in the catalog: how many steps it has (#14). */
   stepCount?: number;
+  /**
+   * Where the item comes from, for a "from …" line: a plugin, project, or
+   * marketplace name, `claude.ai`, `your Claude config`, or `your workflows`.
+   * Absent on ghost cards, whose `unavailable.origin` says it instead.
+   */
+  source?: string;
+  /** The item's task category (#30). Absent on ghost cards. */
+  category?: CategoryId;
+  /** ISO timestamp of when the item was favorited, when the state file has it. */
+  favoritedAt?: string;
   /**
    * True when the item is no longer in the catalog (a ghost card). The
    * card's fields then come from the last-known snapshot in the state file,
@@ -73,11 +84,26 @@ export function resolveDashboard(
   const sections = state.sections.map((section) => ({
     id: section.id,
     name: section.name,
-    cards: section.itemIds.map((id) => {
+    cards: section.itemIds.map((id): DashboardCard => {
+      const addedAt = state.favorites[id]?.addedAt;
+      const favoritedAt = typeof addedAt === 'string' && addedAt ? { favoritedAt: addedAt } : {};
       const item = byId.get(id);
-      if (item) return { ...toCard(id, item), ...(item.workflow && { stepCount: item.workflow.steps.length }) };
+      if (item) {
+        return {
+          ...toCard(id, item),
+          ...(item.workflow && { stepCount: item.workflow.steps.length }),
+          source: sourceOf(item),
+          ...(item.category && { category: item.category }),
+          ...favoritedAt,
+        };
+      }
       const snapshot = state.favorites[id]?.snapshot ?? unknownSnapshot(id);
-      return { ...toCard(id, snapshot), missing: true, unavailable: unavailable(id, snapshot, options) };
+      return {
+        ...toCard(id, snapshot),
+        ...favoritedAt,
+        missing: true,
+        unavailable: unavailable(id, snapshot, options),
+      };
     }),
   }));
 
@@ -98,6 +124,22 @@ function toCard(id: string, source: ItemSnapshot): DashboardCard {
     trigger: triggerSyntax(source),
     missing: false,
   };
+}
+
+/** Where a catalog item comes from, as a card's "from …" line names it. */
+export function sourceOf(item: CatalogItem): string {
+  switch (item.scope) {
+    case 'user':
+      return 'your Claude config';
+    case 'plugin':
+      return item.plugin?.marketplace === 'claude.ai' ? 'claude.ai' : (item.plugin?.name ?? 'a plugin');
+    case 'project':
+      return item.project?.name ?? 'a project';
+    case 'team':
+      return item.team?.plugin ?? item.workflow?.marketplace ?? 'your team marketplace';
+    case 'personal':
+      return 'your workflows';
+  }
 }
 
 /** Origin and reinstall hint for a ghost card. Tolerates hand-edited snapshots. */

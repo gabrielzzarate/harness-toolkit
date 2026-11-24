@@ -12,7 +12,7 @@ import { Markdown } from './Markdown.js';
 import { TeamInstallSection } from './TeamMarketplace.js';
 import { UsedInWorkflows, WorkflowDetail } from './Workflows.js';
 
-type ItemLoad =
+export type ItemLoad =
   | { status: 'loading' }
   | { status: 'not-found' }
   | { status: 'error'; message: string }
@@ -22,7 +22,7 @@ type ItemLoad =
  * Loads one item; refetches when the ID changes and on `catalog-changed`.
  * A live refetch keeps the current item on screen until the new one arrives.
  */
-function useItem(id: string): ItemLoad {
+export function useItem(id: string): ItemLoad {
   const [load, setLoad] = useState<ItemLoad>({ status: 'loading' });
   const live = useLiveVersion('catalog-changed');
   const shownId = useRef<string>(undefined);

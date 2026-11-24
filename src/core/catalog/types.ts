@@ -119,6 +119,10 @@ export interface PluginOrigin {
   version?: string;
   /** False when the plugin is installed but switched off in Claude Code's settings. */
   enabled: boolean;
+  /** ISO timestamp of when the plugin was installed, from Claude Code's plugin registry. */
+  installedAt?: string;
+  /** ISO timestamp of the plugin's last update, from Claude Code's plugin registry. */
+  lastUpdated?: string;
 }
 
 /** Response body of `GET /api/catalog`. */

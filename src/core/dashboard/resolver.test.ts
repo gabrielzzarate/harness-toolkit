@@ -52,6 +52,8 @@ describe('resolveDashboard', () => {
               invocationName: 'grill-me',
               description: 'Interview me about a plan.',
               trigger: '/grill-me',
+              source: 'your Claude config',
+              favoritedAt: NOW.toISOString(),
               missing: false,
             },
             {
@@ -62,6 +64,8 @@ describe('resolveDashboard', () => {
               invocationName: 'reviewer',
               description: 'About reviewer',
               trigger: '@agent-reviewer',
+              source: 'your Claude config',
+              favoritedAt: NOW.toISOString(),
               missing: false,
             },
           ],
@@ -69,6 +73,34 @@ describe('resolveDashboard', () => {
       ],
       favoriteIds: ['skill:user/grill-me', 'agent:user/reviewer'],
     });
+  });
+
+  it('names where each card comes from and carries its category', () => {
+    const plugin = item('skill:plugin/toolkit:lint', {
+      scope: 'plugin',
+      plugin: { name: 'toolkit', marketplace: 'market', enabled: true },
+      category: 'code-review',
+    });
+    const synced = item('skill:plugin/anthropic-skills:morning', {
+      scope: 'plugin',
+      plugin: { name: 'anthropic-skills', marketplace: 'claude.ai', enabled: true },
+    });
+    const project = item('command:project/app/ship', {
+      type: 'command',
+      scope: 'project',
+      project: { path: '/code/app', name: 'app' },
+    });
+    const personal = item('workflow:personal/release', { type: 'workflow', scope: 'personal' });
+
+    const cards = resolveDashboard(favoriting(plugin, synced, project, personal), [plugin, synced, project, personal])
+      .sections[0]?.cards;
+
+    expect(cards?.map((card) => [card.source, card.category])).toEqual([
+      ['toolkit', 'code-review'],
+      ['claude.ai', undefined],
+      ['app', undefined],
+      ['your workflows', undefined],
+    ]);
   });
 
   it('uses current catalog data over the stored snapshot', () => {
@@ -95,6 +127,7 @@ describe('resolveDashboard', () => {
         invocationName: 'deploy',
         description: 'Ships it.',
         trigger: '/deploy',
+        favoritedAt: NOW.toISOString(),
         missing: true,
         unavailable: {
           origin: 'Your Claude config',
@@ -129,6 +162,8 @@ describe('resolveDashboard', () => {
       invocationName: 'a2',
       description: 'Back again',
       trigger: '/a2',
+      source: 'your Claude config',
+      favoritedAt: NOW.toISOString(),
       missing: false,
     });
   });

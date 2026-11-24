@@ -313,8 +313,24 @@ async function scanPlugin(key: string, installs: unknown, enabled: boolean, warn
   const marketplace = at > 0 ? key.slice(at + 1) : '';
   const name = nonEmptyString(manifest.name) ?? registryName;
   const version = nonEmptyString(install.version) ?? nonEmptyString(manifest.version);
-  const origin = pluginOrigin({ name, marketplace, ...(version && { version }), enabled });
+  const installedAt = isoTimestamp(install.installedAt);
+  const lastUpdated = isoTimestamp(install.lastUpdated);
+  const origin = pluginOrigin({
+    name,
+    marketplace,
+    ...(version && { version }),
+    enabled,
+    ...(installedAt && { installedAt }),
+    ...(lastUpdated && { lastUpdated }),
+  });
   return scanPluginDir(installPath, manifest, origin, key, warn);
+}
+
+/** A registry timestamp as ISO 8601, or undefined when it's missing or not a date. */
+function isoTimestamp(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value) return undefined;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 }
 
 /**
