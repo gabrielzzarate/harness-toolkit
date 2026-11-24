@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { categoryLabel } from '../core/categories/categories.js';
 import { triggerSyntax } from '../core/catalog/trigger.js';
@@ -10,7 +10,7 @@ import { useFavorites } from './favorites.js';
 import { useItem } from './ItemDetailPage.js';
 import { Markdown } from './Markdown.js';
 import { TeamInstallSection } from './TeamMarketplace.js';
-import { absoluteTime, relativeTime, uses, type UsageLoad } from './usage.js';
+import { absoluteTime, relativeTime, type UsageLoad } from './usage.js';
 import { itemPath, stepCountLabel, WorkflowStepRow } from './Workflows.js';
 
 /** The URL search param holding the ID of the item whose details are open. */
@@ -30,30 +30,53 @@ export function useItemModal() {
   const location = useLocation();
   const navigate = useNavigate();
   const openId = params.get(PARAM);
+  // Set once a close is under way, so a second close before the URL updates
+  // (a double click, Escape twice) doesn't go back a second history entry.
+  const closing = useRef(false);
+
+  useEffect(() => {
+    closing.current = false;
+  }, [openId]);
 
   function open(id: string) {
+    if (openId === id) return;
     const next = new URLSearchParams(params);
     next.set(PARAM, id);
     setParams(next, { state: { itemModal: true } satisfies ModalState });
   }
 
   function close() {
+    if (!openId || closing.current) return;
+    closing.current = true;
     if ((location.state as ModalState | null)?.itemModal) {
       void navigate(-1);
       return;
     }
+    clear();
+  }
+
+  /** Drops `?item=` from the URL without adding a history entry. */
+  function clear() {
     const next = new URLSearchParams(params);
     next.delete(PARAM);
     setParams(next, { replace: true });
   }
 
-  return { openId, open, close };
+  return { openId, open, close, clear };
 }
 
 /** The modal for whichever dashboard card `?item=` names. Renders nothing when that ID isn't on the dashboard. */
 export function DashboardItemModal({ dashboard, usage }: { dashboard: Dashboard; usage: UsageLoad }) {
-  const { openId, close } = useItemModal();
+  const { openId, close, clear } = useItemModal();
   const card = openId ? dashboard.sections.flatMap((s) => s.cards).find((c) => c.id === openId) : undefined;
+  const stale = openId !== null && !card;
+
+  // An `?item=` for something not on the dashboard (removed in another tab, or
+  // a stale link) is dropped, so it can't pop the modal open if it comes back.
+  useEffect(() => {
+    if (stale) clear();
+  }, [stale]);
+
   if (!card) return null;
 
   return (
@@ -67,17 +90,29 @@ export function DashboardItemModal({ dashboard, usage }: { dashboard: Dashboard;
   );
 }
 
+/** How long after opening a backdrop click is ignored, so the second click of a double click doesn't close it. */
+const OPEN_GRACE_MS = 500;
+
 /**
  * A native modal `<dialog>`: focus stays inside, Escape closes, and so does
- * a click on the backdrop.
+ * a click on the backdrop. Closing returns focus to whatever opened it.
  */
 function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const openedAt = useRef(0);
+  const pressedBackdrop = useRef(false);
 
-  useEffect(() => {
+  // A layout effect, so the cleanup closes the dialog while it's still in the
+  // DOM: closing a removed dialog skips the browser's focus restore.
+  useLayoutEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
+    openedAt.current = performance.now();
+    return () => {
+      dialog?.close();
+      if (opener?.isConnected && document.activeElement !== opener) opener.focus();
+    };
   }, []);
 
   return (
@@ -89,9 +124,16 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
         event.preventDefault();
         onClose();
       }}
+      onMouseDown={(event) => {
+        pressedBackdrop.current = event.target === ref.current;
+      }}
       onClick={(event) => {
-        // The dialog has no padding, so a click on the dialog itself is on the backdrop.
-        if (event.target === ref.current) onClose();
+        // The dialog has no padding, so a click on the dialog itself is on the
+        // backdrop. Both the press and the release must be there: a text
+        // selection dragged out of the box also ends on the dialog.
+        const onBackdrop = event.target === ref.current && pressedBackdrop.current;
+        pressedBackdrop.current = false;
+        if (onBackdrop && performance.now() - openedAt.current > OPEN_GRACE_MS) onClose();
       }}
     >
       <div className="item-modal-body">{children}</div>
@@ -287,28 +329,32 @@ function When({ iso }: { iso: string }) {
   );
 }
 
-/** The item's markdown body, collapsed behind a toggle. */
+/** The item's markdown body, collapsed behind a toggle, and the file it's in. */
 function BodyToggle({ item, label }: { item: CatalogItem; label: string }) {
   const [shown, setShown] = useState(false);
   const body = item.body.trim();
-  if (!body) return null;
+  if (!body && !item.sourcePath) return null;
   const lines = body.split('\n').length;
 
   return (
     <section className="item-modal-instructions">
-      <button
-        type="button"
-        className="section-action"
-        aria-expanded={shown}
-        aria-controls="item-modal-body"
-        onClick={() => setShown(!shown)}
-      >
-        {shown ? `Hide ${label}` : `Show ${label}`}
-      </button>
-      <span className="muted item-modal-lines">
-        {lines} line{lines === 1 ? '' : 's'}
-      </span>
-      {shown && (
+      {body && (
+        <>
+          <button
+            type="button"
+            className="section-action"
+            aria-expanded={shown}
+            aria-controls={shown ? 'item-modal-body' : undefined}
+            onClick={() => setShown(!shown)}
+          >
+            {shown ? `Hide ${label}` : `Show ${label}`}
+          </button>
+          <span className="muted item-modal-lines">
+            {lines} line{lines === 1 ? '' : 's'}
+          </span>
+        </>
+      )}
+      {body && shown && (
         <div id="item-modal-body" className="item-modal-markdown">
           <Markdown source={item.body} />
         </div>
@@ -372,14 +418,4 @@ function GhostDetails({ card, onClose }: { card: DashboardCard; onClose: () => v
       <ModalActions card={card} onClose={onClose} />
     </>
   );
-}
-
-/** A card footer's usage line: `Never used`, or `3 uses, last 2 days ago`. */
-export function usageLine(card: DashboardCard, usage: UsageLoad): string | undefined {
-  if (card.type === 'workflow' || card.scope === 'team' || card.scope === 'personal') return undefined;
-  if (usage.status !== 'ready') return undefined;
-  const stats = usage.usage.items.find((u) => u.itemId === card.id);
-  if (!stats) return 'Never used';
-  if (stats.lastUsedAt === undefined) return uses(stats.count);
-  return `${uses(stats.count)}, last ${relativeTime(stats.lastUsedAt)}`;
 }

@@ -632,6 +632,18 @@ body {
   border-radius: var(--radius);
 }
 
+/* Commands stay above the stretched title button, so they can be selected and copied. */
+.dashboard-card .dashboard-card-trigger code,
+.dashboard-card .unavailable-command {
+  position: relative;
+  z-index: 1;
+}
+
+/* The page behind an open details modal doesn't scroll. */
+html:has(.item-modal[open]) {
+  overflow: hidden;
+}
+
 .dashboard-card-open:focus-visible {
   outline: none;
 }

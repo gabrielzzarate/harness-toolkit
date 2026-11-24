@@ -25,21 +25,17 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { createContext, useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { categoryLabel } from '../core/categories/categories.js';
 import type { DashboardCard as Card, Dashboard, DashboardSection } from '../core/dashboard/resolver.js';
 import { DEFAULT_SECTION_ID, DEFAULT_SECTION_NAME } from '../core/state/types.js';
-import { CopyButton } from './CopyButton.js';
-import { DashboardItemModal, usageLine, useItemModal } from './DashboardItemModal.js';
+import { DashboardItemModal, useItemModal } from './DashboardItemModal.js';
 import { useFavorites } from './favorites.js';
 import { StarButton } from './StarButton.js';
 import { SuggestedFavorites } from './SuggestedFavorites.js';
-import { useUsage, type UsageLoad } from './usage.js';
+import { useUsage } from './usage.js';
 import { stepCountLabel } from './Workflows.js';
-
-/** Usage stats for the cards' footers, loaded once for the whole dashboard. */
-const UsageContext = createContext<UsageLoad>({ status: 'loading' });
 
 export function DashboardPage() {
   const { load } = useFavorites();
@@ -58,13 +54,13 @@ export function DashboardPage() {
   }
 
   return (
-    <UsageContext.Provider value={usage}>
+    <>
       {favoriteIds.length === 0 && <EmptyDashboard />}
       <SuggestedFavorites />
       <DashboardBoard dashboard={load.dashboard} />
       <AddSectionForm />
       <DashboardItemModal dashboard={load.dashboard} usage={usage} />
-    </UsageContext.Provider>
+    </>
   );
 }
 
@@ -458,9 +454,7 @@ function SortableCard({ card, droppable }: { card: Card; droppable: boolean }) {
 }
 
 function DashboardCard({ card, handle, overlay }: { card: Card; handle?: ReactNode; overlay?: boolean }) {
-  const usage = useContext(UsageContext);
   if (card.missing) return <GhostCard card={card} handle={handle} overlay={overlay} />;
-  const usageText = usageLine(card, usage);
   return (
     <article className={overlay ? 'card dashboard-card is-overlay' : 'card dashboard-card'}>
       <header className="card-header">
@@ -476,23 +470,20 @@ function DashboardCard({ card, handle, overlay }: { card: Card; handle?: ReactNo
       {card.source && <p className="dashboard-card-source">from {card.source}</p>}
       <p
         className={card.description ? 'dashboard-card-description' : 'dashboard-card-description muted'}
-        title={card.description || undefined}
       >
         {card.description || 'No description'}
       </p>
       {card.trigger && (
         <div className="dashboard-card-trigger">
           <code>{card.trigger}</code>
-          <CopyButton text={card.trigger} />
         </div>
       )}
       {card.stepCount !== undefined && (
         <p className="dashboard-card-trigger dashboard-card-steps">{stepCountLabel(card.stepCount)}</p>
       )}
-      {(usageText || card.category) && (
+      {card.category && (
         <footer className="dashboard-card-footer">
-          <span className={usageText === 'Never used' ? 'muted' : undefined}>{usageText}</span>
-          {card.category && <span className="category-tag">{categoryLabel(card.category)}</span>}
+          <span className="category-tag">{categoryLabel(card.category)}</span>
         </footer>
       )}
     </article>
