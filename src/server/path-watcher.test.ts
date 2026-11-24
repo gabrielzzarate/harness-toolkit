@@ -70,6 +70,32 @@ describe('createPathWatcher', () => {
     await settle();
     expect(changes.filter((path) => path.includes('history.jsonl') || path.includes('projects'))).toEqual([]);
   }, 20_000);
+
+  it('notices an anchor root that does not exist yet being created, without reporting its siblings', async () => {
+    dir = await realpath(await mkdtemp(join(tmpdir(), 'ht-watch-')));
+    const claudeDir = join(dir, '.claude'); // A fresh machine: no config dir yet.
+    const skills = join(claudeDir, 'skills');
+
+    const changes: string[] = [];
+    watcher = createPathWatcher({ onChange: (path) => changes.push(path), anchorRoots: [claudeDir] });
+    const targets = [{ path: skills, recursive: true }];
+    watcher.update(targets);
+    await settle();
+
+    // Noise: a sibling of the root, in the folder that now holds the anchor.
+    await writeFile(join(dir, '.zsh_history'), 'ls\n');
+
+    await mkdir(skills, { recursive: true });
+    await waitFor(changes, (path) => path === claudeDir);
+    watcher.update(targets);
+    await settle();
+    await mkdir(join(skills, 'demo'));
+    await writeFile(join(skills, 'demo', 'SKILL.md'), '---\nname: demo\n---\n');
+    await waitFor(changes, (path) => path.startsWith(skills));
+
+    await settle();
+    expect(changes.filter((path) => path.includes('.zsh_history'))).toEqual([]);
+  }, 20_000);
 });
 
 describe('defaultIgnore', () => {

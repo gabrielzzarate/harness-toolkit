@@ -1,0 +1,8 @@
+{
+  "name": "companion",
+  "description": "The /companion command: how to launch harness-toolkit, the local dashboard for your skills, commands, agents, and workflows.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Gabriel Zarate"
+  }
+}
