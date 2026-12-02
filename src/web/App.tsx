@@ -6,6 +6,7 @@ import { CommandPalette } from './CommandPalette.js';
 import { UsagePage } from './UsagePage.js';
 import { SettingsPage } from './SettingsPage.js';
 import { FirstRunPicker } from './TeamMarketplace.js';
+import { useRescanProjectsOnFocus } from './projects.js';
 import { EditWorkflowPage, NewWorkflowPage } from './WorkflowEditor.js';
 
 /**
@@ -19,6 +20,7 @@ import { EditWorkflowPage, NewWorkflowPage } from './WorkflowEditor.js';
  *   /settings    Settings (team marketplace)
  */
 export function App() {
+  useRescanProjectsOnFocus();
   return (
     <BrowserRouter>
       <div className="app">
