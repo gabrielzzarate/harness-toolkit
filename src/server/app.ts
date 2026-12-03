@@ -16,7 +16,7 @@ import { withCategories } from '../core/categories/apply.js';
 import { readPluginCategories } from '../core/marketplace/reader.js';
 import { categoryOverridesOf } from '../core/state/operations.js';
 import { categoryRoutes } from './categories.js';
-import { createEventHub, eventStream } from './events.js';
+import { createEventHub, eventStream, type EventHub } from './events.js';
 import { favoriteRoutes } from './favorites.js';
 import { createLiveCatalog } from './live-catalog.js';
 import { settingsRoutes } from './settings.js';
@@ -40,12 +40,24 @@ export interface AppOptions {
   watch?: boolean;
   /** Aborting it stops the watchers and ends open event streams (clean shutdown). */
   signal?: AbortSignal;
+  /**
+   * Where live events go. The artifact build passes its own so the UI in the
+   * same page can subscribe directly; the server creates one for SSE.
+   */
+  hub?: EventHub;
 }
 
 /** Builds the HTTP app: a JSON API under /api plus the built SPA. */
-export function createApp({ claudeDir, webRoot, statePath, historyFile, watch = false, signal }: AppOptions): Hono {
+export function createApp({
+  claudeDir,
+  webRoot,
+  statePath,
+  historyFile,
+  watch = false,
+  signal,
+  hub = createEventHub(),
+}: AppOptions): Hono {
   const app = new Hono();
-  const hub = createEventHub();
 
   // Projects come from prompt history. The list is discovered once and kept
   // in memory until a rescan; project folders themselves are re-read on

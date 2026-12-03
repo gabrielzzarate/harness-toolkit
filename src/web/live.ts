@@ -17,12 +17,28 @@ const REOPEN_MS = 3_000;
 const listeners = new Map<LiveEventName, Set<() => void>>(EVENTS.map((name) => [name, new Set()]));
 let source: EventSource | undefined;
 let everOpened = false;
+/** Set by the artifact build, where the API runs in this page and there is no event stream. */
+let inPage: ((fire: (name: LiveEventName) => void) => void) | undefined;
+let inPageConnected = false;
+
+/**
+ * Takes events straight from an in-page source instead of `/api/events`.
+ * Call it before the UI renders.
+ */
+export function useInPageEvents(subscribe: (fire: (name: LiveEventName) => void) => void): void {
+  inPage = subscribe;
+}
 
 function fire(name: LiveEventName) {
   for (const listener of [...listeners.get(name)!]) listener();
 }
 
 function connect() {
+  if (inPage) {
+    if (!inPageConnected) inPage(fire);
+    inPageConnected = true;
+    return;
+  }
   if (source || typeof EventSource === 'undefined') return;
   const es = new EventSource('/api/events');
   source = es;

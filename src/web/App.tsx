@@ -1,3 +1,4 @@
+import type { ComponentType, ReactNode } from 'react';
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router';
 import { CatalogPage } from './CatalogPage.js';
 import { ItemDetailPage } from './ItemDetailPage.js';
@@ -19,10 +20,10 @@ import { EditWorkflowPage, NewWorkflowPage } from './WorkflowEditor.js';
  *   /usage       Usage stats from prompt history
  *   /settings    Settings (team marketplace)
  */
-export function App() {
+export function App({ Router = BrowserRouter }: { Router?: ComponentType<{ children?: ReactNode }> }) {
   useRescanProjectsOnFocus();
   return (
-    <BrowserRouter>
+    <Router>
       <div className="app">
         <header className="app-header">
           <h1>harness-toolkit</h1>
@@ -51,6 +52,6 @@ export function App() {
         </main>
         <FirstRunPicker />
       </div>
-    </BrowserRouter>
+    </Router>
   );
 }
