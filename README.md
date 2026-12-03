@@ -43,7 +43,13 @@ There are two ways to run harness-toolkit. Both read the same `~/.claude` and sh
 
 **Where your data lives:** favorites, sections, category picks, personal workflows and settings are saved in `~/.config/harness-toolkit/state.json`. harness-toolkit reads `~/.claude` but never writes to it, and nothing leaves your machine.
 
-**Coming soon:** a `/fav` command to pick and run your dashboard favorites from inside Claude Code (in review in PR #43).
+**Optional: `/fav` in Claude Code.** To pick and run your starred favorites without leaving Claude Code, install the `/fav` mod at a Claude Code prompt (answer `y` to add the marketplace; user scope makes it work everywhere):
+
+```
+/plugin install harness-favorites --marketplace gabrielzzarate/harness-toolkit
+```
+
+Then `/fav` lists your favorites, `/fav 3` or `/fav grill-me` puts that one in the prompt box, and `/fav 3 the login flow` runs it right away with those arguments. More in [The /fav mod](#the-fav-mod).
 
 ## Getting started
 
