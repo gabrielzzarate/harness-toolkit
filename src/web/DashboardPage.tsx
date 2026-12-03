@@ -30,6 +30,7 @@ import { Link } from 'react-router';
 import { categoryLabel } from '../core/categories/categories.js';
 import type { DashboardCard as Card, Dashboard, DashboardSection } from '../core/dashboard/resolver.js';
 import { DEFAULT_SECTION_ID, DEFAULT_SECTION_NAME } from '../core/state/types.js';
+import { useConfirm } from './ConfirmDialog.js';
 import { DashboardItemModal, useItemModal } from './DashboardItemModal.js';
 import { useFavorites } from './favorites.js';
 import { StarButton } from './StarButton.js';
@@ -326,6 +327,7 @@ function SectionHeader({
   const { renameSection, deleteSection } = useFavorites();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(section.name);
+  const [confirm, confirmDialog] = useConfirm();
   const isDefault = section.id === DEFAULT_SECTION_ID;
   const count = section.cards.length;
 
@@ -335,12 +337,10 @@ function SectionHeader({
     setEditing(false);
   }
 
-  function remove() {
+  async function remove() {
     if (count > 0) {
-      const ok = window.confirm(
-        `Delete "${section.name}"? Its ${count} favorite${count === 1 ? '' : 's'} will move to "${defaultName}".`,
-      );
-      if (!ok) return;
+      const message = `Delete "${section.name}"? Its ${count} favorite${count === 1 ? '' : 's'} will move to "${defaultName}".`;
+      if (!(await confirm({ message, confirmLabel: 'Delete' }))) return;
     }
     void deleteSection(section.id);
   }
@@ -385,13 +385,14 @@ function SectionHeader({
             </button>
             {/* The default section can be deleted only while empty. */}
             {(!isDefault || count === 0) && (
-              <button type="button" className="section-action danger" onClick={remove}>
+              <button type="button" className="section-action danger" onClick={() => void remove()}>
                 Delete
               </button>
             )}
           </div>
         </>
       )}
+      {confirmDialog}
     </header>
   );
 }

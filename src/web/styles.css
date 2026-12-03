@@ -1892,6 +1892,41 @@ html:has(.item-modal[open]) {
   background: rgb(0 0 0 / 0.4);
 }
 
+.confirm-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.confirm-dialog p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.confirm-dialog-actions .section-action {
+  padding: 5px 14px;
+  font-size: 0.85rem;
+}
+
+.confirm-dialog-confirm {
+  border-color: var(--error);
+  color: var(--error);
+}
+
 .first-run h2 {
   margin: 0 0 6px;
   font-size: 1.2rem;
