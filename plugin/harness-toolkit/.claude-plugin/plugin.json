@@ -1,0 +1,6 @@
+{
+  "name": "harness-toolkit",
+  "version": "0.1.0",
+  "description": "Set up, update or repair the Harness Toolkit Mac app: Claude installs its local server and publishes your own copy of the artifact.",
+  "author": { "name": "Gabriel Zarate" }
+}

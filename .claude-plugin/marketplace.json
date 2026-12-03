@@ -9,6 +9,11 @@
       "name": "harness-favorites",
       "source": "./plugin/harness-favorites",
       "description": "/fav: pick one of the favorites you starred in Harness Toolkit and run it, without leaving Claude Code."
+    },
+    {
+      "name": "harness-toolkit",
+      "source": "./plugin/harness-toolkit",
+      "description": "Set up, update or repair the Harness Toolkit Mac app, with no terminal: Claude installs its local server and publishes your own copy of the artifact."
     }
   ]
 }
