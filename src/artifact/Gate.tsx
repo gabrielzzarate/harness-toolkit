@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Desktop, DesktopPermissionState } from './desktop.js';
+import { installView, type InstallState } from './install-view.js';
 
 /**
  * What shows before the app can read your files: an install button outside
@@ -7,20 +8,24 @@ import type { Desktop, DesktopPermissionState } from './desktop.js';
  * app asks for full access because the toolkit reads ~/.claude and writes its
  * own state file without a file picker.
  */
-type InstallState = 'available' | 'installed' | 'unavailable';
-
 export function InstallGate({ desktop }: { desktop: Desktop | null }) {
-  const [state, setState] = useState<InstallState | 'loading'>('loading');
+  const [state, setState] = useState<InstallState>();
+  const [error, setError] = useState<string>();
   const [note, setNote] = useState('');
   useEffect(() => {
-    if (!desktop) return setState('unavailable');
-    desktop.install.state().then(setState, () => setState('unavailable'));
+    desktop?.install.state().then(setState, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   }, [desktop]);
 
-  const canOpen = state === 'installed' && Boolean(desktop?.install.open);
+  const view = installView({
+    hasRuntime: window.claude !== undefined,
+    hasDesktop: desktop !== null,
+    state,
+    error,
+    canOpen: Boolean(desktop?.install.open),
+  });
   const act = async () => {
     if (!desktop) return;
-    const result = canOpen ? await desktop.install.open!() : await desktop.install.request();
+    const result = view.kind === 'open' ? await desktop.install.open!() : await desktop.install.request();
     if (result === 'installed') setNote('Installed. Open Harness Toolkit from your Dock or Launchpad.');
     else if (result === 'failed' || result === 'unavailable') setNote('That did not work. Try Install as app from the artifact menu.');
   };
@@ -31,13 +36,12 @@ export function InstallGate({ desktop }: { desktop: Desktop | null }) {
         Your skills, commands, agents and plugins in one place, read straight from <code>~/.claude</code>. It runs as
         an app installed from Claude, so it can read those files.
       </p>
-      {state === 'available' || canOpen ? (
+      {(view.kind === 'install' || view.kind === 'open') && (
         <button type="button" className="artifact-primary" onClick={() => void act().catch(console.error)}>
-          {canOpen ? 'Open app' : 'Install as app'}
+          {view.kind === 'open' ? 'Open app' : 'Install as app'}
         </button>
-      ) : state === 'loading' ? null : (
-        <p className="muted">Open this page in the Claude desktop app on a Mac, then choose Install as app.</p>
       )}
+      {view.kind === 'message' && <p className="muted">{view.text}</p>}
       {note && <p className="muted">{note}</p>}
     </GateCard>
   );
