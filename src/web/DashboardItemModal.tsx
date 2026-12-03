@@ -214,22 +214,10 @@ function ItemDetails({ item, card, usage }: { item: CatalogItem; card: Dashboard
           </p>
         </div>
       )}
-      <div className="item-modal-columns">
-        {tracked && (
-          <section aria-labelledby="item-modal-usage">
-            <h3 id="item-modal-usage" className="detail-section-title">
-              Usage
-            </h3>
-            <UsageFigures item={item} usage={usage} />
-          </section>
-        )}
-        <section aria-labelledby="item-modal-dates">
-          <h3 id="item-modal-dates" className="detail-section-title">
-            Dates
-          </h3>
-          <Dates item={item} card={card} />
-        </section>
-      </div>
+      <Facts
+        rows={[...(tracked ? usageRows(item, usage) : []), ...dateRows(item, card), ...fileRow(item)]}
+        label="Details"
+      />
       <BodyToggle item={item} label="instructions" />
     </>
   );
@@ -255,65 +243,82 @@ function WorkflowDetails({ item }: { item: CatalogItem }) {
         )}
       </section>
       <BodyToggle item={item} label="when to use it" />
+      <Facts rows={fileRow(item)} label="File" />
     </>
   );
 }
 
-function UsageFigures({ item, usage }: { item: CatalogItem; usage: UsageLoad }) {
-  if (usage.status === 'loading') return <p className="muted">Loading usage…</p>;
-  if (usage.status === 'error') return <p className="error">{usage.message}</p>;
-  const stats: ItemUsage | undefined = usage.usage.items.find((u) => u.itemId === item.id);
-  if (!stats) {
-    return <p className="muted">Never {item.type === 'agent' ? 'mentioned' : 'invoked'} in your prompt history.</p>;
-  }
-  return (
-    <dl className="item-modal-figures">
-      <div>
-        <dt>Uses</dt>
-        <dd>{stats.count}</dd>
-      </div>
-      <div>
-        <dt>Last used</dt>
-        <dd>
-          {stats.lastUsedAt === undefined ? (
-            <span className="muted">Unknown</span>
-          ) : (
-            <time dateTime={new Date(stats.lastUsedAt).toISOString()} title={absoluteTime(stats.lastUsedAt)}>
-              {relativeTime(stats.lastUsedAt)}
-            </time>
-          )}
-        </dd>
-      </div>
-      <div>
-        <dt>Projects</dt>
-        <dd>{stats.projects.length}</dd>
-      </div>
-    </dl>
-  );
-}
+type Row = [label: string, value: ReactNode];
 
-function Dates({ item, card }: { item: CatalogItem; card: DashboardCard }) {
-  const plugin = item.plugin;
-  const rows: [string, ReactNode][] = [];
-  if (card.favoritedAt) rows.push(['Favorited', <When iso={card.favoritedAt} />]);
-  if (plugin?.installedAt) rows.push(['Plugin installed', <When iso={plugin.installedAt} />]);
-  if (plugin?.lastUpdated && plugin.lastUpdated !== plugin.installedAt) {
-    rows.push(['Plugin updated', <When iso={plugin.lastUpdated} />]);
-  }
-  if (plugin?.version) rows.push(['Version', plugin.version]);
-  if (plugin?.marketplace === 'claude.ai') rows.push(['Source', 'Synced from claude.ai']);
-  if (rows.length === 0) return <p className="muted">No dates recorded.</p>;
-
+/**
+ * Usage, dates and file as one label/value list, styled like the full page's
+ * details, so short and long answers line up instead of sitting in uneven
+ * columns.
+ */
+function Facts({ rows, label }: { rows: Row[]; label: string }) {
+  if (rows.length === 0) return null;
   return (
-    <dl className="item-modal-dates">
-      {rows.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
+    <dl className="detail-meta item-modal-facts" aria-label={label}>
+      {rows.map(([name, value]) => (
+        <div key={name} className="item-modal-fact">
+          <dt>{name}</dt>
           <dd>{value}</dd>
         </div>
       ))}
     </dl>
   );
+}
+
+function usageRows(item: CatalogItem, usage: UsageLoad): Row[] {
+  if (usage.status === 'loading') return [['Usage', <span className="muted">Loading…</span>]];
+  if (usage.status === 'error') return [['Usage', <span className="error">{usage.message}</span>]];
+  const stats: ItemUsage | undefined = usage.usage.items.find((u) => u.itemId === item.id);
+  if (!stats) {
+    return [
+      ['Usage', <span className="muted">Never {item.type === 'agent' ? 'mentioned' : 'invoked'} in your prompt history</span>],
+    ];
+  }
+  const projects = stats.projects.length;
+  return [
+    ['Usage', `${stats.count} use${stats.count === 1 ? '' : 's'} in ${projects} project${projects === 1 ? '' : 's'}`],
+    [
+      'Last used',
+      stats.lastUsedAt === undefined ? (
+        <span className="muted">Unknown</span>
+      ) : (
+        <time dateTime={new Date(stats.lastUsedAt).toISOString()} title={absoluteTime(stats.lastUsedAt)}>
+          {relativeTime(stats.lastUsedAt)}
+        </time>
+      ),
+    ],
+  ];
+}
+
+function dateRows(item: CatalogItem, card: DashboardCard): Row[] {
+  const plugin = item.plugin;
+  const rows: Row[] = [];
+  if (card.favoritedAt) rows.push(['Favorited', <When iso={card.favoritedAt} />]);
+  if (plugin?.installedAt) rows.push(['Installed', <When iso={plugin.installedAt} />]);
+  if (plugin?.lastUpdated && plugin.lastUpdated !== plugin.installedAt) {
+    rows.push(['Updated', <When iso={plugin.lastUpdated} />]);
+  }
+  if (plugin?.version) rows.push(['Version', plugin.version]);
+  if (plugin?.marketplace === 'claude.ai') rows.push(['Source', 'Synced from claude.ai']);
+  return rows;
+}
+
+/** The item's file, with the home folder shortened to `~` and the full path on hover. */
+function fileRow(item: CatalogItem): Row[] {
+  if (!item.sourcePath) return [];
+  const short = item.sourcePath.replace(/^\/(?:Users|home)\/[^/]+(?=\/)/, '~');
+  return [
+    [
+      'File',
+      <span className="detail-path item-modal-path" title={item.sourcePath}>
+        {short}
+      </span>,
+    ],
+  ];
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -329,17 +334,16 @@ function When({ iso }: { iso: string }) {
   );
 }
 
-/** The item's markdown body, collapsed behind a toggle, and the file it's in. */
+/** The item's markdown body, collapsed behind a toggle. */
 function BodyToggle({ item, label }: { item: CatalogItem; label: string }) {
   const [shown, setShown] = useState(false);
   const body = item.body.trim();
-  if (!body && !item.sourcePath) return null;
+  if (!body) return null;
   const lines = body.split('\n').length;
 
   return (
     <section className="item-modal-instructions">
-      {body && (
-        <>
+      <div className="item-modal-toggle">
           <button
             type="button"
             className="section-action"
@@ -352,14 +356,12 @@ function BodyToggle({ item, label }: { item: CatalogItem; label: string }) {
           <span className="muted item-modal-lines">
             {lines} line{lines === 1 ? '' : 's'}
           </span>
-        </>
-      )}
-      {body && shown && (
+      </div>
+      {shown && (
         <div id="item-modal-body" className="item-modal-markdown">
           <Markdown source={item.body} />
         </div>
       )}
-      <p className="item-modal-path">{item.sourcePath}</p>
     </section>
   );
 }
@@ -405,16 +407,7 @@ function GhostDetails({ card, onClose }: { card: DashboardCard; onClose: () => v
           <CopyButton text={info.command} />
         </div>
       )}
-      {card.favoritedAt && (
-        <dl className="item-modal-dates">
-          <div>
-            <dt>Favorited</dt>
-            <dd>
-              <When iso={card.favoritedAt} />
-            </dd>
-          </div>
-        </dl>
-      )}
+      {card.favoritedAt && <Facts rows={[['Favorited', <When iso={card.favoritedAt} />]]} label="Details" />}
       <ModalActions card={card} onClose={onClose} />
     </>
   );
