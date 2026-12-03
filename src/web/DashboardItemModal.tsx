@@ -175,7 +175,6 @@ function LoadedDetails({ card, usage, onClose }: { card: DashboardCard; usage: U
   return (
     <>
       <ModalHeader card={card} onClose={onClose}>
-        {card.source && <span className="muted">from {card.source}</span>}
         {card.category && <span className="category-tag">{categoryLabel(card.category)}</span>}
       </ModalHeader>
       {load.status === 'loading' && <p className="muted">Loading…</p>}
@@ -201,36 +200,17 @@ function ItemDetails({ item, card, usage }: { item: CatalogItem; card: Dashboard
       {item.description && <p className="item-modal-description">{item.description}</p>}
       {item.team && !item.team.installed && <TeamInstallSection item={item} />}
       {trigger && (
-        <div>
-          <div className="item-modal-trigger">
-            <code>
-              {trigger}
-              {item.argumentHint && <span className="muted"> {item.argumentHint}</span>}
-            </code>
-            <CopyButton text={trigger} />
-          </div>
-          <p className="muted item-modal-hint">
-            {item.type === 'agent' ? 'Mention the agent in a prompt to delegate to it.' : 'Type this in Claude Code.'}
-          </p>
+        <div className="item-modal-trigger">
+          <code>
+            {trigger}
+            {item.argumentHint && <span className="muted"> {item.argumentHint}</span>}
+          </code>
+          <CopyButton text={trigger} />
         </div>
       )}
-      <div className="item-modal-columns">
-        {tracked && (
-          <section aria-labelledby="item-modal-usage">
-            <h3 id="item-modal-usage" className="detail-section-title">
-              Usage
-            </h3>
-            <UsageFigures item={item} usage={usage} />
-          </section>
-        )}
-        <section aria-labelledby="item-modal-dates">
-          <h3 id="item-modal-dates" className="detail-section-title">
-            Dates
-          </h3>
-          <Dates item={item} card={card} />
-        </section>
-      </div>
-      <BodyToggle item={item} label="instructions" />
+      <Stats rows={[...(tracked ? usageRows(item, usage) : []), ...dateRows(item, card)]} />
+      <BodyToggle item={item} label="Instructions" />
+      <FilePath item={item} />
     </>
   );
 }
@@ -254,61 +234,25 @@ function WorkflowDetails({ item }: { item: CatalogItem }) {
           </ol>
         )}
       </section>
-      <BodyToggle item={item} label="when to use it" />
+      <BodyToggle item={item} label="When to use it" />
+      <FilePath item={item} />
     </>
   );
 }
 
-function UsageFigures({ item, usage }: { item: CatalogItem; usage: UsageLoad }) {
-  if (usage.status === 'loading') return <p className="muted">Loading usage…</p>;
-  if (usage.status === 'error') return <p className="error">{usage.message}</p>;
-  const stats: ItemUsage | undefined = usage.usage.items.find((u) => u.itemId === item.id);
-  if (!stats) {
-    return <p className="muted">Never {item.type === 'agent' ? 'mentioned' : 'invoked'} in your prompt history.</p>;
-  }
-  return (
-    <dl className="item-modal-figures">
-      <div>
-        <dt>Uses</dt>
-        <dd>{stats.count}</dd>
-      </div>
-      <div>
-        <dt>Last used</dt>
-        <dd>
-          {stats.lastUsedAt === undefined ? (
-            <span className="muted">Unknown</span>
-          ) : (
-            <time dateTime={new Date(stats.lastUsedAt).toISOString()} title={absoluteTime(stats.lastUsedAt)}>
-              {relativeTime(stats.lastUsedAt)}
-            </time>
-          )}
-        </dd>
-      </div>
-      <div>
-        <dt>Projects</dt>
-        <dd>{stats.projects.length}</dd>
-      </div>
-    </dl>
-  );
-}
+type Row = [label: string, value: ReactNode];
 
-function Dates({ item, card }: { item: CatalogItem; card: DashboardCard }) {
-  const plugin = item.plugin;
-  const rows: [string, ReactNode][] = [];
-  if (card.favoritedAt) rows.push(['Favorited', <When iso={card.favoritedAt} />]);
-  if (plugin?.installedAt) rows.push(['Plugin installed', <When iso={plugin.installedAt} />]);
-  if (plugin?.lastUpdated && plugin.lastUpdated !== plugin.installedAt) {
-    rows.push(['Plugin updated', <When iso={plugin.lastUpdated} />]);
-  }
-  if (plugin?.version) rows.push(['Version', plugin.version]);
-  if (plugin?.marketplace === 'claude.ai') rows.push(['Source', 'Synced from claude.ai']);
-  if (rows.length === 0) return <p className="muted">No dates recorded.</p>;
-
+/**
+ * Usage and dates as a row of small labeled figures, so each answer can be
+ * read at a glance. Wraps onto more rows in a narrow window.
+ */
+function Stats({ rows }: { rows: Row[] }) {
+  if (rows.length === 0) return null;
   return (
-    <dl className="item-modal-dates">
-      {rows.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
+    <dl className="item-modal-stats" aria-label="Details">
+      {rows.map(([name, value]) => (
+        <div key={name} className="item-modal-stat">
+          <dt>{name}</dt>
           <dd>{value}</dd>
         </div>
       ))}
@@ -316,52 +260,106 @@ function Dates({ item, card }: { item: CatalogItem; card: DashboardCard }) {
   );
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+function usageRows(item: CatalogItem, usage: UsageLoad): Row[] {
+  if (usage.status === 'loading') return [['Uses', <span className="muted">…</span>]];
+  if (usage.status === 'error') return [['Uses', <span className="error">{usage.message}</span>]];
+  const stats: ItemUsage | undefined = usage.usage.items.find((u) => u.itemId === item.id);
+  if (!stats) return [['Uses', '0'], ['Last used', <span className="muted">Never</span>]];
+  return [
+    ['Uses', String(stats.count)],
+    ['Projects', String(stats.projects.length)],
+    [
+      'Last used',
+      stats.lastUsedAt === undefined ? (
+        <span className="muted">Unknown</span>
+      ) : (
+        <time dateTime={new Date(stats.lastUsedAt).toISOString()} title={absoluteTime(stats.lastUsedAt)}>
+          {relativeTime(stats.lastUsedAt)}
+        </time>
+      ),
+    ],
+  ];
+}
 
-/** A date with its relative age, and the full time on hover. */
+function dateRows(item: CatalogItem, card: DashboardCard): Row[] {
+  const plugin = item.plugin;
+  const rows: Row[] = [];
+  if (card.favoritedAt) rows.push(['Favorited', <When iso={card.favoritedAt} />]);
+  if (plugin?.installedAt) rows.push(['Installed', <When iso={plugin.installedAt} />]);
+  if (plugin?.lastUpdated && plugin.lastUpdated !== plugin.installedAt) {
+    rows.push(['Updated', <When iso={plugin.lastUpdated} />]);
+  }
+  if (plugin?.version) rows.push(['Version', plugin.version]);
+  if (plugin?.marketplace === 'claude.ai') rows.push(['Source', 'Synced from claude.ai']);
+  return rows;
+}
+
+/** The file the item is defined in, with the home folder shortened to `~` and the full path on hover. */
+function FilePath({ item }: { item: CatalogItem }) {
+  if (!item.sourcePath) return null;
+  const short = item.sourcePath.replace(/^\/(?:Users|home)\/[^/]+(?=\/)/, '~');
+  return (
+    <p className="item-modal-path">
+      <span className="item-modal-path-label">Source file</span>
+      <code title={item.sourcePath}>{short}</code>
+    </p>
+  );
+}
+
+/** How long ago, with the date and time on hover. */
 function When({ iso }: { iso: string }) {
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return <span className="muted">Unknown</span>;
   return (
     <time dateTime={new Date(time).toISOString()} title={absoluteTime(time)}>
-      {DATE_FORMAT.format(time)} <span className="muted">({relativeTime(time)})</span>
+      {relativeTime(time)}
     </time>
   );
 }
 
-/** The item's markdown body, collapsed behind a toggle, and the file it's in. */
+/**
+ * The item's instructions: the first paragraph (skipping headings), then
+ * "Show more" for the rest. A short body that is just that paragraph shows
+ * in full with no button.
+ */
 function BodyToggle({ item, label }: { item: CatalogItem; label: string }) {
-  const [shown, setShown] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const body = item.body.trim();
-  if (!body && !item.sourcePath) return null;
-  const lines = body.split('\n').length;
+  if (!body) return null;
+  const { preview, hasMore } = firstParagraph(body);
 
   return (
-    <section className="item-modal-instructions">
-      {body && (
-        <>
-          <button
-            type="button"
-            className="section-action"
-            aria-expanded={shown}
-            aria-controls={shown ? 'item-modal-body' : undefined}
-            onClick={() => setShown(!shown)}
-          >
-            {shown ? `Hide ${label}` : `Show ${label}`}
-          </button>
-          <span className="muted item-modal-lines">
-            {lines} line{lines === 1 ? '' : 's'}
-          </span>
-        </>
+    <section className="item-modal-instructions" aria-labelledby="item-modal-instructions-title">
+      <h3 id="item-modal-instructions-title" className="detail-section-title">
+        {label}
+      </h3>
+      <div id="item-modal-body" className={expanded ? 'item-modal-markdown' : 'item-modal-markdown is-preview'}>
+        <Markdown source={expanded ? body : preview} />
+      </div>
+      {hasMore && (
+        <button
+          type="button"
+          className="item-modal-more"
+          aria-expanded={expanded}
+          aria-controls="item-modal-body"
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
       )}
-      {body && shown && (
-        <div id="item-modal-body" className="item-modal-markdown">
-          <Markdown source={item.body} />
-        </div>
-      )}
-      <p className="item-modal-path">{item.sourcePath}</p>
     </section>
   );
+}
+
+/** Splits markdown into its first non-heading paragraph and whether anything else follows. */
+export function firstParagraph(body: string): { preview: string; hasMore: boolean } {
+  const blocks = body
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  const index = blocks.findIndex((block) => !/^#{1,6}\s/.test(block));
+  const preview = blocks[index === -1 ? 0 : index] ?? '';
+  return { preview, hasMore: blocks.length > 1 };
 }
 
 function ModalActions({ card, onClose }: { card: DashboardCard; onClose: () => void }) {
@@ -405,16 +403,7 @@ function GhostDetails({ card, onClose }: { card: DashboardCard; onClose: () => v
           <CopyButton text={info.command} />
         </div>
       )}
-      {card.favoritedAt && (
-        <dl className="item-modal-dates">
-          <div>
-            <dt>Favorited</dt>
-            <dd>
-              <When iso={card.favoritedAt} />
-            </dd>
-          </div>
-        </dl>
-      )}
+      {card.favoritedAt && <Stats rows={[['Favorited', <When iso={card.favoritedAt} />]]} />}
       <ModalActions card={card} onClose={onClose} />
     </>
   );
