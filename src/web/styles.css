@@ -802,10 +802,22 @@ html:has(.item-modal[open]) {
 }
 
 .item-modal-path {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.item-modal-path-label {
+  flex: none;
+}
+
+.item-modal-path code {
+  min-width: 0;
   font-family: var(--mono);
   font-size: 0.72rem;
-  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -294,13 +294,14 @@ function dateRows(item: CatalogItem, card: DashboardCard): Row[] {
   return rows;
 }
 
-/** The item's file, with the home folder shortened to `~` and the full path on hover. */
+/** The file the item is defined in, with the home folder shortened to `~` and the full path on hover. */
 function FilePath({ item }: { item: CatalogItem }) {
   if (!item.sourcePath) return null;
   const short = item.sourcePath.replace(/^\/(?:Users|home)\/[^/]+(?=\/)/, '~');
   return (
-    <p className="item-modal-path" title={item.sourcePath}>
-      {short}
+    <p className="item-modal-path">
+      <span className="item-modal-path-label">Source file</span>
+      <code title={item.sourcePath}>{short}</code>
     </p>
   );
 }
