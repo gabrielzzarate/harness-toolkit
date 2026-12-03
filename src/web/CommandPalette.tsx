@@ -11,7 +11,7 @@ import { useLiveVersion } from './live.js';
 /** Rendered results are capped so huge catalogs stay fast. */
 const RESULT_LIMIT = 50;
 
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl+';
 
 /** ⌘ on macOS, Ctrl elsewhere. */

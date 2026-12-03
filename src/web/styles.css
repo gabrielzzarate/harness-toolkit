@@ -1876,6 +1876,85 @@ html:has(.item-modal[open]) {
   cursor: pointer;
 }
 
+/* Welcome modal and the header button that reopens it */
+
+.welcome-button {
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.welcome-button:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.welcome-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.welcome {
+  width: min(560px, calc(100vw - 32px));
+  padding: 24px 26px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.welcome::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.welcome h2 {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+}
+
+.welcome-lede {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.welcome-points {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.welcome-points li {
+  padding-left: 14px;
+  border-left: 2px solid var(--accent);
+}
+
+.welcome-points kbd {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--badge-bg);
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
 .marketplace-options {
   list-style: none;
   margin: 8px 0;

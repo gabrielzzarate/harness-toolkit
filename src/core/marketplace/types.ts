@@ -112,6 +112,8 @@ export interface SettingsResponse {
   teamMarketplace: TeamMarketplaceSetting | null;
   /** True until a team marketplace has been chosen or skipped: show the first-run picker. */
   firstRun: boolean;
+  /** False until the welcome modal has been closed once: show it on load. */
+  welcomeSeen: boolean;
   /** What the Marketplace Reader found for the chosen marketplace. */
   team?: TeamMarketplaceSummary;
 }
