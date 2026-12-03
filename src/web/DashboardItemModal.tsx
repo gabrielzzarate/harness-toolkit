@@ -175,7 +175,6 @@ function LoadedDetails({ card, usage, onClose }: { card: DashboardCard; usage: U
   return (
     <>
       <ModalHeader card={card} onClose={onClose}>
-        {card.source && <span className="muted">from {card.source}</span>}
         {card.category && <span className="category-tag">{categoryLabel(card.category)}</span>}
       </ModalHeader>
       {load.status === 'loading' && <p className="muted">Loading…</p>}
@@ -201,24 +200,17 @@ function ItemDetails({ item, card, usage }: { item: CatalogItem; card: Dashboard
       {item.description && <p className="item-modal-description">{item.description}</p>}
       {item.team && !item.team.installed && <TeamInstallSection item={item} />}
       {trigger && (
-        <div>
-          <div className="item-modal-trigger">
-            <code>
-              {trigger}
-              {item.argumentHint && <span className="muted"> {item.argumentHint}</span>}
-            </code>
-            <CopyButton text={trigger} />
-          </div>
-          <p className="muted item-modal-hint">
-            {item.type === 'agent' ? 'Mention the agent in a prompt to delegate to it.' : 'Type this in Claude Code.'}
-          </p>
+        <div className="item-modal-trigger">
+          <code>
+            {trigger}
+            {item.argumentHint && <span className="muted"> {item.argumentHint}</span>}
+          </code>
+          <CopyButton text={trigger} />
         </div>
       )}
-      <Facts
-        rows={[...(tracked ? usageRows(item, usage) : []), ...dateRows(item, card), ...fileRow(item)]}
-        label="Details"
-      />
+      <Stats rows={[...(tracked ? usageRows(item, usage) : []), ...dateRows(item, card)]} />
       <BodyToggle item={item} label="instructions" />
+      <FilePath item={item} />
     </>
   );
 }
@@ -243,7 +235,7 @@ function WorkflowDetails({ item }: { item: CatalogItem }) {
         )}
       </section>
       <BodyToggle item={item} label="when to use it" />
-      <Facts rows={fileRow(item)} label="File" />
+      <FilePath item={item} />
     </>
   );
 }
@@ -251,16 +243,15 @@ function WorkflowDetails({ item }: { item: CatalogItem }) {
 type Row = [label: string, value: ReactNode];
 
 /**
- * Usage, dates and file as one label/value list, styled like the full page's
- * details, so short and long answers line up instead of sitting in uneven
- * columns.
+ * Usage and dates as a row of small labeled figures, so each answer can be
+ * read at a glance. Wraps onto more rows in a narrow window.
  */
-function Facts({ rows, label }: { rows: Row[]; label: string }) {
+function Stats({ rows }: { rows: Row[] }) {
   if (rows.length === 0) return null;
   return (
-    <dl className="detail-meta item-modal-facts" aria-label={label}>
+    <dl className="item-modal-stats" aria-label="Details">
       {rows.map(([name, value]) => (
-        <div key={name} className="item-modal-fact">
+        <div key={name} className="item-modal-stat">
           <dt>{name}</dt>
           <dd>{value}</dd>
         </div>
@@ -270,17 +261,13 @@ function Facts({ rows, label }: { rows: Row[]; label: string }) {
 }
 
 function usageRows(item: CatalogItem, usage: UsageLoad): Row[] {
-  if (usage.status === 'loading') return [['Usage', <span className="muted">Loading…</span>]];
-  if (usage.status === 'error') return [['Usage', <span className="error">{usage.message}</span>]];
+  if (usage.status === 'loading') return [['Uses', <span className="muted">…</span>]];
+  if (usage.status === 'error') return [['Uses', <span className="error">{usage.message}</span>]];
   const stats: ItemUsage | undefined = usage.usage.items.find((u) => u.itemId === item.id);
-  if (!stats) {
-    return [
-      ['Usage', <span className="muted">Never {item.type === 'agent' ? 'mentioned' : 'invoked'} in your prompt history</span>],
-    ];
-  }
-  const projects = stats.projects.length;
+  if (!stats) return [['Uses', '0'], ['Last used', <span className="muted">Never</span>]];
   return [
-    ['Usage', `${stats.count} use${stats.count === 1 ? '' : 's'} in ${projects} project${projects === 1 ? '' : 's'}`],
+    ['Uses', String(stats.count)],
+    ['Projects', String(stats.projects.length)],
     [
       'Last used',
       stats.lastUsedAt === undefined ? (
@@ -308,28 +295,23 @@ function dateRows(item: CatalogItem, card: DashboardCard): Row[] {
 }
 
 /** The item's file, with the home folder shortened to `~` and the full path on hover. */
-function fileRow(item: CatalogItem): Row[] {
-  if (!item.sourcePath) return [];
+function FilePath({ item }: { item: CatalogItem }) {
+  if (!item.sourcePath) return null;
   const short = item.sourcePath.replace(/^\/(?:Users|home)\/[^/]+(?=\/)/, '~');
-  return [
-    [
-      'File',
-      <span className="detail-path item-modal-path" title={item.sourcePath}>
-        {short}
-      </span>,
-    ],
-  ];
+  return (
+    <p className="item-modal-path" title={item.sourcePath}>
+      {short}
+    </p>
+  );
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-
-/** A date with its relative age, and the full time on hover. */
+/** How long ago, with the date and time on hover. */
 function When({ iso }: { iso: string }) {
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return <span className="muted">Unknown</span>;
   return (
     <time dateTime={new Date(time).toISOString()} title={absoluteTime(time)}>
-      {DATE_FORMAT.format(time)} <span className="muted">({relativeTime(time)})</span>
+      {relativeTime(time)}
     </time>
   );
 }
@@ -407,7 +389,7 @@ function GhostDetails({ card, onClose }: { card: DashboardCard; onClose: () => v
           <CopyButton text={info.command} />
         </div>
       )}
-      {card.favoritedAt && <Facts rows={[['Favorited', <When iso={card.favoritedAt} />]]} label="Details" />}
+      {card.favoritedAt && <Stats rows={[['Favorited', <When iso={card.favoritedAt} />]]} />}
       <ModalActions card={card} onClose={onClose} />
     </>
   );
