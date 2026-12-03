@@ -32,7 +32,7 @@ Put the chosen Node's folder first on `PATH` for every later command. Done when 
 ## 3. Get and build the code
 
 - Missing `~/.harness-toolkit/app`: `git clone https://github.com/gabrielzzarate/harness-toolkit.git ~/.harness-toolkit/app`.
-- Present: note `git -C ~/.harness-toolkit/app rev-parse HEAD` as the old revision, then `git -C ~/.harness-toolkit/app pull --ff-only`. A folder that isn't a clean clone: stop and ask.
+- Present: first check it is a clean clone of this repo: `git -C ~/.harness-toolkit/app status --porcelain` prints nothing, and `git -C ~/.harness-toolkit/app remote get-url origin` names `gabrielzzarate/harness-toolkit`. Either one off: stop and ask. Then note `git -C ~/.harness-toolkit/app rev-parse HEAD` as the old revision and run `git -C ~/.harness-toolkit/app pull --ff-only`.
 - In that folder: `npm ci --no-audit --no-fund` (it builds the server), then `npm run build:artifact`.
 
 Done when `dist/node/mcp/main.js` and `dist/artifact/harness-toolkit.html` exist.
@@ -54,11 +54,11 @@ Done when the publish result shows both capabilities and the URL file holds the 
 
 ## 5. Register the server with Claude
 
-Run `node scripts/register-when-claude-quits.mjs --status` in the app folder:
+Run `node scripts/register-when-claude-quits.mjs --status` in the app folder, with the Node from step 2. It checks the config entry's server path and its Node:
 
-- `registered`, and an update whose `git diff --quiet <old revision> HEAD -- src/core src/server src/mcp package-lock.json` passes: nothing to do. Skip to step 6.
+- `registered`, on a first install or an update whose `git diff --quiet <old revision> HEAD -- src scripts package.json package-lock.json tsconfig.build.json` passes: nothing to do. Skip to step 6.
 - `elsewhere: <path>`: Claude starts another copy, probably a developer's checkout. Ask before replacing it.
-- Otherwise: run `node scripts/register-when-claude-quits.mjs --detach`. It waits for Claude to quit, adds the server to Claude's config, then reopens Claude. Claude must be closed while its config changes, which is why the person quits it.
+- Otherwise (`missing`, `stale: …`, or the update changed those paths): run `node scripts/register-when-claude-quits.mjs --detach`. It waits for Claude to quit, adds the server to Claude's config, then reopens Claude. Claude must be closed while its config changes, which is why the person quits it.
 
 Done when `--status` says `registered`, or the helper reports it is waiting.
 

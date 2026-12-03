@@ -162,7 +162,8 @@ Everyone needs their own copy of the artifact: Claude lets only an artifact's ow
 
 1. Quit the Claude desktop app (⌘Q). In this folder, run `npm install`, then `npm run install:desktop`. That builds the server and adds `harness-toolkit` to `~/Library/Application Support/Claude/claude_desktop_config.json`, keeping a backup next to it.
 2. Open Claude. Settings → Developer should list `harness-toolkit`.
-3. Publish your own copy of the artifact (see the last paragraph of this section) and open it in the Claude desktop app. Allow it to use the local server when Claude asks, and choose **Install as app** if you want it in the Dock.
+3. Run `npm run build:artifact` and publish `dist/artifact/harness-toolkit.html` as a new artifact of your own, with the capabilities in the last paragraph of this section (from Claude Code, ask Claude to publish it). Keep its URL: later versions publish to the same one.
+4. Open your artifact in the Claude desktop app. Allow it to use the local server when Claude asks, and choose **Install as app** if you want it in the Dock.
 
 The server reads `~/.claude` and saves `~/.config/harness-toolkit/state.json`, the same state file the command-line version uses, so both share your favorites and settings. `CLAUDE_CONFIG_DIR`, `HARNESS_TOOLKIT_STATE` and `XDG_CONFIG_HOME` are read when they were set while running `npm run install:desktop`.
 
@@ -185,4 +186,4 @@ npm run build      # dist/web (SPA) + dist/node (server)
 npm run build:artifact  # dist/artifact/harness-toolkit.html, the Mac app
 ```
 
-Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, `src/web` is the React SPA, `src/mcp` is the local MCP server that serves the same API to the Mac app, and `src/artifact` is the Mac app's entry: the same UI, calling that server through the Claude desktop app. Test fixtures live in `test/fixtures`. `plugin/companion` and `plugin/harness-favorites` are the Claude Code plugins above; they aren't part of the npm package.
+Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, `src/web` is the React SPA, `src/mcp` is the local MCP server that serves the same API to the Mac app, and `src/artifact` is the Mac app's entry: the same UI, calling that server through the Claude desktop app. Test fixtures live in `test/fixtures`. `plugin/companion`, `plugin/harness-favorites` and `plugin/harness-toolkit` (the setup skill) are the Claude Code plugins above; they aren't part of the npm package.
