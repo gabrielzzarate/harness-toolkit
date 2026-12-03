@@ -152,6 +152,14 @@ export const register: Register = on => {
   // Typeahead for `/fav <name>`: your favorites, as you type the name.
   on('prompt.autocomplete', async ($, e, next) => {
     const before = e.text.slice(0, e.cursor)
+    // `/fav` alone: every favorite, each row writing its own trigger.
+    if (/^\/(fav|favorites)$/.test(before)) {
+      const favs = await load($)
+      if (typeof favs === 'string') return next(e)
+      const mine = favs.picks.map(p => ({ text: `${p.trigger} `, label: p.trigger, description: p.description }))
+      const { suggestions } = await next(e)
+      return { suggestions: [...mine, ...suggestions] }
+    }
     if (!/^\/(fav|favorites)\s+\S+$/.test(before)) return next(e)
     const favs = await load($)
     if (typeof favs === 'string') return next(e)
