@@ -17,6 +17,7 @@ import {
   refreshSnapshots,
   removeFavorite,
   renameSection,
+  markWelcomeSeen,
   setTeamMarketplace,
   snapshotOf,
   StateOperationError,
@@ -541,6 +542,18 @@ describe('moveFavorite', () => {
     const copy = structuredClone(start);
     moveFavorite(start, 'skill:user/a', 'work', 0);
     expect(start).toEqual(copy);
+  });
+});
+
+describe('markWelcomeSeen', () => {
+  it('starts unset, so the welcome shows', () => {
+    expect(emptyState().welcomeSeen).toBeUndefined();
+  });
+
+  it('records the welcome as seen, and is a no-op after that', () => {
+    const seen = markWelcomeSeen(emptyState());
+    expect(seen.welcomeSeen).toBe(true);
+    expect(markWelcomeSeen(seen)).toBe(seen);
   });
 });
 

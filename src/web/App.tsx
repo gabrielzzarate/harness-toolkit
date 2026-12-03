@@ -8,6 +8,7 @@ import { UsagePage } from './UsagePage.js';
 import { SettingsPage } from './SettingsPage.js';
 import { FirstRunPicker } from './TeamMarketplace.js';
 import { useRescanProjectsOnFocus } from './projects.js';
+import { WelcomeButton, WelcomeModal, useWelcome } from './WelcomeModal.js';
 import { EditWorkflowPage, NewWorkflowPage } from './WorkflowEditor.js';
 
 /**
@@ -22,6 +23,7 @@ import { EditWorkflowPage, NewWorkflowPage } from './WorkflowEditor.js';
  */
 export function App({ Router = BrowserRouter }: { Router?: ComponentType<{ children?: ReactNode }> }) {
   useRescanProjectsOnFocus();
+  const welcome = useWelcome();
   return (
     <Router>
       <div className="app">
@@ -37,6 +39,7 @@ export function App({ Router = BrowserRouter }: { Router?: ComponentType<{ child
             <NavLink to="/settings">Settings</NavLink>
           </nav>
           <CommandPalette />
+          <WelcomeButton onClick={welcome.show} />
         </header>
         <main>
           <Routes>
@@ -50,7 +53,9 @@ export function App({ Router = BrowserRouter }: { Router?: ComponentType<{ child
             <Route path="*" element={<p className="muted">Page not found.</p>} />
           </Routes>
         </main>
-        <FirstRunPicker />
+        <WelcomeModal open={welcome.open} onClose={welcome.close} />
+        {/* After the welcome, so the two first-run dialogs never stack. */}
+        {welcome.settled && <FirstRunPicker />}
       </div>
     </Router>
   );

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { listMarketplaces, readMarketplace, summarize } from '../core/marketplace/reader.js';
 import type { MarketplacesResponse, SettingsResponse, TeamMarketplaceSetting } from '../core/marketplace/types.js';
-import { setTeamMarketplace, StateOperationError } from '../core/state/operations.js';
+import { markWelcomeSeen, setTeamMarketplace, StateOperationError } from '../core/state/operations.js';
 import { StateVersionError, type StateStore } from '../core/state/store.js';
 import type { State } from '../core/state/types.js';
 import { readBody } from './favorites.js';
@@ -17,8 +17,9 @@ export interface SettingsRoutesOptions {
 /**
  * Settings and the team marketplace picker (#13).
  *
- *   GET /api/settings       { teamMarketplace, firstRun, team? }
- *   PUT /api/settings       body: { teamMarketplace: { name, source? } | null }; returns the same as GET
+ *   GET /api/settings       { teamMarketplace, firstRun, welcomeSeen, team? }
+ *   PUT /api/settings       body: { teamMarketplace?: { name, source? } | null, welcomeSeen?: true },
+ *                           at least one of them; returns the same as GET
  *   GET /api/marketplaces   marketplaces registered with Claude Code, for the picker
  *
  * Errors: 400 bad body, 409 a state file from a newer version.
@@ -28,7 +29,11 @@ export function settingsRoutes({ store, knownMarketplacesFile, installedPluginsF
 
   async function settingsOf(state: State): Promise<SettingsResponse> {
     const setting = state.teamMarketplace;
-    const body: SettingsResponse = { teamMarketplace: setting ?? null, firstRun: setting === undefined };
+    const body: SettingsResponse = {
+      teamMarketplace: setting ?? null,
+      firstRun: setting === undefined,
+      welcomeSeen: state.welcomeSeen === true,
+    };
     if (setting) {
       const read = await readMarketplace({ ...setting, knownMarketplacesFile, installedPluginsFile });
       body.team = summarize(read);
@@ -40,10 +45,18 @@ export function settingsRoutes({ store, knownMarketplacesFile, installedPluginsF
 
   app.put('/api/settings', async (c) => {
     const body = await readBody(c);
-    if (!('teamMarketplace' in body)) throw invalid('Expected "teamMarketplace"');
-    const setting = parseSetting(body.teamMarketplace);
-    const state = await store.update((s) => setTeamMarketplace(s, setting));
-    await onChange?.();
+    const hasTeam = 'teamMarketplace' in body;
+    const hasWelcome = 'welcomeSeen' in body;
+    if (!hasTeam && !hasWelcome) throw invalid('Expected "teamMarketplace" or "welcomeSeen"');
+    if (hasWelcome && body.welcomeSeen !== true) throw invalid('"welcomeSeen" can only be set to true');
+    const setting = hasTeam ? parseSetting(body.teamMarketplace) : undefined;
+    const state = await store.update((s) => {
+      let next = hasWelcome ? markWelcomeSeen(s) : s;
+      if (setting !== undefined) next = setTeamMarketplace(next, setting);
+      return next;
+    });
+    // Only the team marketplace changes the catalog.
+    if (hasTeam) await onChange?.();
     return c.json(await settingsOf(state));
   });
 

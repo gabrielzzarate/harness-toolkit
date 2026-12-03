@@ -384,6 +384,11 @@ export function setTeamMarketplace(state: State, setting: TeamMarketplaceSetting
   return { ...state, teamMarketplace: next };
 }
 
+/** Records that the welcome modal was closed, so it doesn't open on its own again. */
+export function markWelcomeSeen(state: State): State {
+  return state.welcomeSeen === true ? state : { ...state, welcomeSeen: true };
+}
+
 // ---- Personal workflows (#15) -------------------------------------------------
 
 /** The catalog item ID of the personal workflow named `name`. */

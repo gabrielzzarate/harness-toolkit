@@ -134,6 +134,16 @@ export async function saveTeamMarketplace(teamMarketplace: TeamMarketplaceSettin
   return res.json() as Promise<SettingsResponse>;
 }
 
+/** Records that the welcome modal was closed, so it only opens again from the header. */
+export async function markWelcomeSeen(): Promise<void> {
+  const res = await fetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ welcomeSeen: true }),
+  });
+  if (!res.ok) throw new Error(`Saving settings failed (${res.status})`);
+}
+
 /** Marketplaces registered with Claude Code, for the picker. */
 export async function fetchMarketplaces(signal?: AbortSignal): Promise<MarketplacesResponse> {
   const res = await fetch('/api/marketplaces', { signal });

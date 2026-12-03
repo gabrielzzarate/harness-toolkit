@@ -50,6 +50,12 @@ export interface State {
    * still version 1.
    */
   categoryOverrides?: Record<string, CategoryId>;
+  /**
+   * True once the welcome modal has been closed. Absent: show it on the next
+   * load. Optional, so older files are still version 1 (and their owners see
+   * the welcome once).
+   */
+  welcomeSeen?: boolean;
 }
 
 /**
