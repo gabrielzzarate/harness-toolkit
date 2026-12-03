@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import type { CatalogItem } from '../core/catalog/types.js';
 import type { RegisteredMarketplace } from '../core/marketplace/types.js';
 import { fetchMarketplaces, fetchSettings, saveTeamMarketplace } from './api.js';
@@ -118,6 +119,7 @@ export function FirstRunPicker() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,8 +152,9 @@ export function FirstRunPicker() {
       );
       dialog.current?.close();
       setMarketplaces(null);
-      // A full load, so every view (catalog, palette) picks up the team items.
-      if (registered) window.location.assign(NOT_INSTALLED_TEAM_ITEMS);
+      // The save waits for the catalog rescan, and live events refresh the other views, so no reload:
+      // a full page load leaves the Mac app, whose page has no /catalog path.
+      if (registered) void navigate(NOT_INSTALLED_TEAM_ITEMS);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
