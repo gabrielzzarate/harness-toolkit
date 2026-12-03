@@ -13,6 +13,38 @@ A local command-center companion app for Claude Code. It catalogs the skills, sl
 - **Usage stats**: read from `~/.claude/history.jsonl`. They stay on your machine.
 - **State**: `~/.config/harness-toolkit/state.json`.
 
+## Setting up (new teammates start here)
+
+There are two ways to run harness-toolkit. Both read the same `~/.claude` and share one state file, so you can use either or both.
+
+| | Command-line / browser app | Mac app |
+| --- | --- | --- |
+| **Best for** | Any OS, or if you live in a terminal | macOS, if you'd rather have a Dock icon |
+| **You need** | Node.js 20+, and git signed in to GitHub with access to this repo | The Claude desktop app, signed in to our Claude organization |
+| **Start it** | `npx github:gabrielzzarate/harness-toolkit` | Open the [Harness Toolkit artifact](https://claude.ai/artifact/MwmLkgaxJdwz8ipJGkucA1), choose **Install as app** |
+| **Details** | [Getting started](#getting-started) | [Mac app](#mac-app-claude-artifact) |
+
+**Command-line, in short:**
+
+1. Make sure `node --version` says 20 or newer, and that git can reach this private repo (`gh auth login`, then `gh auth setup-git`, or an SSH key).
+2. Run `npx github:gabrielzzarate/harness-toolkit` in a terminal you can leave open. The first run takes a minute or two while it builds; it then opens `http://127.0.0.1:4317` in your browser. Ctrl+C stops it.
+
+**Mac app, in short:**
+
+1. In the Claude desktop app, open the [Harness Toolkit artifact](https://claude.ai/artifact/MwmLkgaxJdwz8ipJGkucA1) and choose **Install as app**.
+2. Open it from the Dock or Launchpad and press **Allow access**, so it can read `~/.claude` and save your favorites.
+3. Full access only works for people in the same claude.ai organization as the artifact. After each new version is published, the app asks for access again; press **Allow access** again.
+
+**What you'll see the first time (either way):**
+
+1. **A welcome dialog** that explains what the app does for you. It shows once; the **?** button in the header brings it back.
+2. **The team marketplace picker.** Pick our team's plugin marketplace to see its plugins (with install commands for ones you don't have) and its workflows, or **Skip**. You can change it later in **Settings**. If it isn't listed, add it in Claude Code first with `/plugin marketplace add <owner/repo>`.
+3. **Your catalog.** Star the skills, commands, agents and workflows you use to pin them to your dashboard, and group them into sections.
+
+**Where your data lives:** favorites, sections, category picks, personal workflows and settings are saved in `~/.config/harness-toolkit/state.json`. harness-toolkit reads `~/.claude` but never writes to it, and nothing leaves your machine.
+
+**Coming soon:** a `/fav` command to pick and run your dashboard favorites from inside Claude Code (in review in PR #43).
+
 ## Getting started
 
 You need **Node.js 20 or newer** and **read access to this repo** (it's private): git has to be signed in to GitHub, with an SSH key or with `gh auth login` then `gh auth setup-git`. If git says "repository not found", one of those is missing.
