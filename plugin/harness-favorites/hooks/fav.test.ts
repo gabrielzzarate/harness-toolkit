@@ -70,13 +70,65 @@ test('state path follows harness-toolkit', () => {
   expect(statePath({ HOME: '/h', HARNESS_TOOLKIT_STATE: '/s.json' })).toBe('/s.json')
 })
 
-test('/fav lists favorites by section', async ($, on) => {
+const PANE = {
+  plugin: 'harness-favorites',
+  component: 'Pane',
+  requestId: 'fav',
+  props: {
+    title: 'Favorites',
+    isFocused: true,
+    bodyColumns: 60,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 20 },
+    view: {},
+  },
+} as const
+
+test('/fav opens the picker pane', async ($, on) => {
   world(on, { [PATH]: STATE })
+  const opened: unknown[] = []
+  on('ui.open', (_, e) => {
+    opened.push(e)
+    return { value: { isPlaced: true } }
+  })
+  const out = await raise($).command.run({ command: 'fav' })
+  expect(out.text).toBeUndefined()
+  expect(opened).toEqual([expect.objectContaining({ id: 'fav', focus: true, closeOnEscape: true })])
+})
+
+test('/fav prints the list where no pane can be drawn', async ($, on) => {
+  world(on, { [PATH]: STATE })
+  on('ui.open', () => ({ value: { isPlaced: false, reason: 'headless' } }))
   const out = await raise($).command.run({ command: 'fav' })
   expect(out.text).toContain('Daily\n  1. /grill-me  Interview me about a plan')
   expect(out.text).toContain('  2. @agent-reviewer  Reviews code')
   expect(out.text).toContain('Plugins\n  3. /mattpocock-skills:to-prd')
   expect(out.text).toContain('1 favorited workflow not listed')
+})
+
+test('the picker lists favorites by section and a pick fills the prompt box', async ($, on) => {
+  let closed: string[] = []
+  let filled: string[] = []
+  world(on, { [PATH]: STATE })
+  on('ui.close', (_, e) => {
+    closed.push(e.id)
+    return { value: undefined }
+  })
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+    return { isFilled: true, text: e.text, cursor: e.text.length }
+  })
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+    closed = []
+    filled = []
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect(await ui.find({ type: 'Text', text: 'Daily' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Plugins' })).toBeDefined()
+    await ui.press({ key: 'fav-3' })
+    expect(closed).toEqual(['fav'])
+    expect(filled).toEqual(['/mattpocock-skills:to-prd '])
+    await ui.unmount()
+  }
 })
 
 test('/fav with no state file says so', async ($, on) => {
