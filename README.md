@@ -143,18 +143,21 @@ See [its README](plugin/harness-favorites/README.md) for the details.
 
 ## Mac app (Claude artifact)
 
-harness-toolkit also runs as a Claude artifact you install as a Mac app, with its own window and Dock icon and no terminal or server.
+harness-toolkit also runs as a Claude artifact you install as a Mac app, with its own window and Dock icon. Its API runs in a small local MCP server that the Claude desktop app starts, so the app needs no full access to your computer (some organizations don't allow full access).
 
-1. Open the [Harness Toolkit artifact](https://claude.ai/artifact/MwmLkgaxJdwz8ipJGkucA1) in the Claude desktop app and choose **Install as app**.
-2. Open it from the Dock or Launchpad, and press **Allow access** once. That lets it read `~/.claude` and save `~/.config/harness-toolkit/state.json`, the same state file the command-line version uses, so both share your favorites and settings.
+1. Quit the Claude desktop app (⌘Q). In this folder, run `npm install`, then `npm run install:desktop`. That builds the server and adds `harness-toolkit` to `~/Library/Application Support/Claude/claude_desktop_config.json`, keeping a backup next to it.
+2. Open Claude. Settings → Developer should list `harness-toolkit`.
+3. Open the [Harness Toolkit artifact](https://claude.ai/artifact/54fmxdhmHjH7tXkZr5pWfS) in the Claude desktop app, allow it to use the local server when Claude asks, and choose **Install as app** if you want it in the Dock.
+
+The server reads `~/.claude` and saves `~/.config/harness-toolkit/state.json`, the same state file the command-line version uses, so both share your favorites and settings. `CLAUDE_CONFIG_DIR`, `HARNESS_TOOLKIT_STATE` and `XDG_CONFIG_HOME` are read when they were set while running `npm run install:desktop`.
 
 Differences from the command-line version:
 
-- It notices changes to `~/.claude` by checking every 3 seconds while its window is visible, instead of with file events, and rescans everything when the window gets focus.
-- `CLAUDE_CONFIG_DIR`, `HARNESS_TOOLKIT_STATE` and `XDG_CONFIG_HOME` aren't read: it always uses `~/.claude` and `~/.config/harness-toolkit/state.json`.
-- Full access is only offered for artifacts from your own Claude organization, and the app asks for it again after each new published version.
+- The page checks the server for changes every 3 seconds while it is visible, and when it gets focus, instead of holding an event stream open.
+- Only the artifact's owner can use local servers from it for now, so teammates need their own copy of the artifact.
+- After pulling server changes, run `npm run build` and restart Claude: it starts the server once, at launch.
 
-To publish a new version, run `npm run build:artifact` and publish `dist/artifact/harness-toolkit.html` to the same artifact with the `desktop` capability (from Claude Code, ask Claude to publish it to that URL).
+To publish a new version, run `npm run build:artifact` and publish `dist/artifact/harness-toolkit.html` to the same artifact with the `desktop` capability and the `mcp` capability for `host:harness-toolkit` (tools `api_get`, `api_send`, `api_more`, `changes`). From Claude Code, ask Claude to publish it to that URL.
 
 ## Development
 
@@ -167,4 +170,4 @@ npm run build      # dist/web (SPA) + dist/node (server)
 npm run build:artifact  # dist/artifact/harness-toolkit.html, the Mac app
 ```
 
-Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, `src/web` is the React SPA, and `src/artifact` is the Mac app's entry: it runs the same API and UI in one page, with Node's file APIs shimmed onto the Claude desktop app's (`src/artifact/shims`) and a polling file watcher. Test fixtures live in `test/fixtures`. `plugin/companion` and `plugin/harness-favorites` are the Claude Code plugins above; they aren't part of the npm package.
+Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, `src/web` is the React SPA, `src/mcp` is the local MCP server that serves the same API to the Mac app, and `src/artifact` is the Mac app's entry: the same UI, calling that server through the Claude desktop app. Test fixtures live in `test/fixtures`. `plugin/companion` and `plugin/harness-favorites` are the Claude Code plugins above; they aren't part of the npm package.
