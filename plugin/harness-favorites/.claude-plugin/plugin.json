@@ -1,6 +1,6 @@
 {
   "name": "harness-favorites",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "/fav: pick one of the favorites you starred in Harness Toolkit and run it, without leaving Claude Code.",
   "author": { "name": "Gabriel Zarate" }
 }
