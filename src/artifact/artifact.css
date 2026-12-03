@@ -67,3 +67,18 @@
   outline: 3px solid var(--text);
   outline-offset: 2px;
 }
+
+.artifact-gate ol {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.artifact-gate li + li {
+  margin-top: 6px;
+}
+
+.artifact-secondary {
+  margin-left: 8px;
+  background: transparent;
+  color: var(--accent);
+}

@@ -1,62 +1,65 @@
-import './shims/process.js';
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
-import { join } from 'pathe';
-import { createApp } from '../server/app.js';
-import { createEventHub } from '../server/events.js';
-import { defaultStatePath } from '../core/state/store.js';
 import { App } from '../web/App.js';
 import { FavoritesProvider } from '../web/favorites.js';
 import { useInPageEvents } from '../web/live.js';
-import { routeApiToApp } from './bridge.js';
-import type { Desktop } from './desktop.js';
-import { AccessGate, FailedGate, InstallGate } from './Gate.js';
+import type { Mcp, McpError } from './desktop.js';
+import { FailedGate, SetupGate } from './Gate.js';
 import { drawIcon } from './icon.js';
-import { setHost } from './shims/host.js';
+import { pollChanges, routeApiToMcp, SERVER, type CallTool } from './mcp-bridge.js';
 import '../web/styles.css';
 import './artifact.css';
 
 /**
- * The artifact build's entry. The same React UI and the same Hono API as the
- * server build run together in this page: Node's file APIs are shimmed onto
- * the Claude desktop app's (src/artifact/shims), `fetch('/api/...')` is routed
- * to the API in-page, and live events skip SSE. Outside the installed app it
- * shows an install button instead.
+ * The artifact build's entry. The same React UI as the server build, talking
+ * to the same API, which runs in a local MCP server (src/mcp) that the Claude
+ * desktop app starts. `fetch('/api/...')` goes to that server through the app,
+ * and live events come from polling it. Where the server can't be reached the
+ * page explains why and how to set it up.
  */
 const root = createRoot(document.getElementById('root')!);
 const render = (node: ReactNode) => root.render(<StrictMode>{node}</StrictMode>);
+let started = false;
 
 async function boot() {
-  const desktop = (await window.claude?.use('desktop').catch(() => null)) ?? null;
-  if (!desktop?.fs) return render(<InstallGate desktop={desktop} />);
-  desktop.app.dock.setIcon(drawIcon()).catch(console.error);
-  const access = await desktop.permissions.state('full-access');
-  if (access === 'granted') return start(desktop);
-  render(<AccessGate desktop={desktop} initial={access} onGranted={() => void start(desktop)} />);
-}
+  const claude = window.claude;
+  const [desktop, mcp] = await Promise.all([
+    claude?.use('desktop').catch(() => null) ?? null,
+    claude?.use('mcp').catch(() => null) ?? null,
+  ]);
+  desktop?.app?.dock.setIcon(drawIcon()).catch(console.error);
+  if (!mcp) return render(<SetupGate desktop={desktop} check={{ hasRuntime: !!claude, hasMcp: false }} onRetry={retry} />);
 
-async function start(desktop: Desktop) {
+  const callTool = toolCaller(mcp);
   try {
-    const home = await desktop.os.homedir();
-    setHost({ fs: desktop.fs!, home });
-    const hub = createEventHub();
-    const app = createApp({
-      claudeDir: join(home, '.claude'),
-      statePath: defaultStatePath({}, home),
-      watch: true,
-      hub,
-    });
-    routeApiToApp(app);
-    useInPageEvents((fire) => hub.subscribe({ send: (event) => fire(event.event), end: () => {} }));
-    render(
-      <FavoritesProvider>
-        <App Router={MemoryRouter} />
-      </FavoritesProvider>,
-    );
+    await callTool('changes', {});
   } catch (err) {
-    render(<FailedGate message={(err as Error).message} />);
+    const { code, message } = (err ?? {}) as Partial<McpError>;
+    return render(<SetupGate desktop={desktop} check={{ hasRuntime: true, hasMcp: true, code, message }} onRetry={retry} />);
   }
+  if (started) return;
+  started = true;
+  routeApiToMcp(callTool);
+  useInPageEvents((fire) => void pollChanges(callTool, fire));
+  render(
+    <FavoritesProvider>
+      <App Router={MemoryRouter} />
+    </FavoritesProvider>,
+  );
 }
 
-boot().catch((err) => render(<FailedGate message={(err as Error).message} />));
+function toolCaller(mcp: Mcp): CallTool {
+  return async (tool, input) => (await mcp.callTool(SERVER, tool, input, { cache: false })).payload;
+}
+
+function retry() {
+  render(<p className="artifact-loading">Checking…</p>);
+  boot().catch(fail);
+}
+
+function fail(err: unknown) {
+  render(<FailedGate message={err instanceof Error ? err.message : String(err)} />);
+}
+
+boot().catch(fail);

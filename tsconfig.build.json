@@ -5,6 +5,6 @@
     "rootDir": "src",
     "outDir": "dist/node"
   },
-  "include": ["src/core", "src/server"],
+  "include": ["src/core", "src/server", "src/mcp"],
   "exclude": ["src/**/*.test.ts"]
 }
