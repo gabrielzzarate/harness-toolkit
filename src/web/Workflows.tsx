@@ -5,6 +5,7 @@ import { serializeWorkflow, type Workflow } from '../core/workflows/parser.js';
 import { workflowsUsing } from '../core/workflows/resolve.js';
 import { deleteWorkflow, workflowExportUrl } from './api.js';
 import { CategoryControl } from './CategoryControl.js';
+import { useConfirm } from './ConfirmDialog.js';
 import { CopyButton } from './CopyButton.js';
 import { FavoriteControl } from './FavoriteControl.js';
 import { useFavorites } from './favorites.js';
@@ -135,12 +136,14 @@ function PersonalWorkflowActions({ item }: { item: CatalogItem }) {
   const { isFavorite } = useFavorites();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string>();
+  const [confirm, confirmDialog] = useConfirm();
   const name = item.invocationName;
   const markdown = serializeWorkflow(workflowOfItem(item));
 
   async function remove() {
     const onDashboard = isFavorite(item.id) ? ' It will also be removed from your dashboard.' : '';
-    if (!window.confirm(`Delete the workflow "${item.displayName}"?${onDashboard} This can't be undone.`)) return;
+    const message = `Delete the workflow "${item.displayName}"?${onDashboard} This can't be undone.`;
+    if (!(await confirm({ message, confirmLabel: 'Delete' }))) return;
     setDeleting(true);
     setError(undefined);
     try {
@@ -175,6 +178,7 @@ function PersonalWorkflowActions({ item }: { item: CatalogItem }) {
         To share it, add the file as <code>workflows/{name}.md</code> in your team marketplace repo and open a PR. It is
         already in the team workflow format; teammates see it after <code>/plugin marketplace update</code>.
       </p>
+      {confirmDialog}
     </section>
   );
 }

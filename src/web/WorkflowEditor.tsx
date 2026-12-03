@@ -22,6 +22,7 @@ import { personalWorkflowId, type WorkflowInput } from '../core/state/operations
 import { resolveSteps } from '../core/workflows/resolve.js';
 import { addStep, moveStep, removeStep, stepReference, updateStep } from '../core/workflows/steps.js';
 import { createWorkflow, fetchItem, ItemNotFoundError, updateWorkflow } from './api.js';
+import { useConfirm } from './ConfirmDialog.js';
 import { Markdown } from './Markdown.js';
 import { useCatalog } from './useCatalog.js';
 import { itemPath, workflowOfItem } from './Workflows.js';
@@ -126,6 +127,7 @@ function WorkflowEditor({ name, initial }: { name?: string; initial: Draft }) {
   const [serverError, setServerError] = useState<string>();
   const [previewBody, setPreviewBody] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [confirm, confirmDialog] = useConfirm();
   const titleId = useId();
 
   const savedJson = useRef(JSON.stringify(toInput(initial)));
@@ -189,8 +191,10 @@ function WorkflowEditor({ name, initial }: { name?: string; initial: Draft }) {
     }
   }
 
-  function cancel() {
-    if (dirty && !window.confirm('Discard your changes to this workflow?')) return;
+  async function cancel() {
+    if (dirty && !(await confirm({ message: 'Discard your changes to this workflow?', confirmLabel: 'Discard' }))) {
+      return;
+    }
     if (name) void navigate(itemPath(personalWorkflowId(name)));
     else void navigate(-1);
   }
@@ -328,7 +332,7 @@ function WorkflowEditor({ name, initial }: { name?: string; initial: Draft }) {
         <button type="submit" className="section-action primary" disabled={saving}>
           {saving ? 'Saving…' : name ? 'Save changes' : 'Create workflow'}
         </button>
-        <button type="button" className="section-action" onClick={cancel}>
+        <button type="button" className="section-action" onClick={() => void cancel()}>
           Cancel
         </button>
         {dirty && <span className="muted editor-dirty">Unsaved changes</span>}
@@ -336,6 +340,7 @@ function WorkflowEditor({ name, initial }: { name?: string; initial: Draft }) {
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>
+      {confirmDialog}
     </form>
   );
 }
