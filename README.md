@@ -31,7 +31,7 @@ There are two ways to run harness-toolkit. Both read the same `~/.claude` and sh
 
 **Mac app, in short:**
 
-1. In the Claude desktop app, open the [Harness Toolkit artifact](https://claude.ai/artifact/MwmLkgaxJdwz8ipJGkucA1) and choose **Install as app**.
+1. In the Claude desktop app, open the [Harness Toolkit artifact](https://claude.ai/artifact/MwmLkgaxJdwz8ipJGkucA1) and choose **Install as app**. If the link says you don't have access, ask Gabriel to share it with you.
 2. Open it from the Dock or Launchpad and press **Allow access**, so it can read `~/.claude` and save your favorites.
 3. Full access only works for people in the same claude.ai organization as the artifact. After each new version is published, the app asks for access again; press **Allow access** again.
 
@@ -192,7 +192,7 @@ Differences from the command-line version:
 - `CLAUDE_CONFIG_DIR`, `HARNESS_TOOLKIT_STATE` and `XDG_CONFIG_HOME` aren't read: it always uses `~/.claude` and `~/.config/harness-toolkit/state.json`.
 - Full access is only offered for artifacts from your own Claude organization, and the app asks for it again after each new published version.
 
-To publish a new version, run `npm run build:artifact` and publish `dist/artifact/harness-toolkit.html` to the same artifact with the `desktop` capability (from Claude Code, ask Claude to publish it to that URL).
+To publish a new version, run `npm run build:artifact` and publish `dist/artifact/harness-toolkit.html` to the same artifact with the `desktop` capability (from Claude Code, ask Claude to publish it to that URL). Publish from an account in the same claude.ai organization as your teammates: the app only gets file access for people in the organization it was published from.
 
 ## Development
 
