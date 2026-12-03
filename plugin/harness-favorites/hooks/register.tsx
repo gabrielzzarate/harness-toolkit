@@ -12,7 +12,6 @@ import {
 } from './favorites'
 
 const COMMAND = 'fav'
-const PANE = 'fav'
 
 /** The favorites from harness-toolkit's state file, or a sentence saying why not. */
 async function load($: EngineInterface): Promise<Favorites | string> {
@@ -61,23 +60,9 @@ export const register: Register = on => {
 
     const { query, rest } = splitArgs(e.args ?? '')
 
-    // Bare `/fav`: the picker, a pane that takes the keyboard. Arrows and
-    // Enter, or a number key, pick; Escape closes it.
-    if (!query) {
-      if (favs.picks.length === 0) return { text: formatList(favs, COMMAND), isTextDisplayOnly: true }
-      const rows = Math.min(favs.picks.length + favs.sections.length * 2 + 1, 24)
-      const opened = await $.ui.open({
-        id: PANE,
-        title: 'Favorites',
-        focus: true,
-        closeOnEscape: true,
-        holdToasts: true,
-        rows,
-      })
-      // No surface to draw it (a headless run): print the list instead.
-      if (!opened.isPlaced) return { text: formatList(favs, COMMAND), isTextDisplayOnly: true }
-      return {}
-    }
+    // Bare `/fav` sent as is: the list. (Typing `/fav` shows the same
+    // favorites as rows in the slash menu, which is the quick way to pick.)
+    if (!query) return { text: formatList(favs, COMMAND), isTextDisplayOnly: true }
 
     const pick = findPick(favs.picks, query)
     if (!pick) {
@@ -102,53 +87,6 @@ export const register: Register = on => {
     return { text: await fill($, pick, rest), isTextDisplayOnly: true }
   }).catch(() => ({ text: `/${COMMAND} failed while reading your favorites.`, isTextDisplayOnly: true }))
 
-  // The picker: one row per favorite under its dashboard section.
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button } = $.ui.resolve(e)
-    const favs = await load($)
-    if (typeof favs === 'string') return <Text dimColor>{favs}</Text>
-
-    const choose = async (pick: Pick) => {
-      // Close first: the prompt box only takes text once the picker lets go.
-      await $.ui.close({ id: PANE })
-      const said = await fill($, pick)
-      if (said.startsWith('Type this')) $.ui.toast(said)
-    }
-
-    // Each row stays one line: the description is cut to what the pane spares.
-    const cols = e.props.bodyColumns ?? 60
-    const descFor = (pick: Pick) => {
-      const room = cols - pick.trigger.length - (pick.n <= 9 ? 5 : 2)
-      return pick.description && room >= 12 ? oneLine(pick.description, room) : ''
-    }
-
-    return (
-      <Box flexDirection="column">
-        {favs.sections.map((section, i) => (
-          <Box flexDirection="column" key={`section-${section.name}`} marginTop={i > 0 ? 1 : 0}>
-            <Text bold>{section.name}</Text>
-            {section.picks.map(pick => (
-              <Button
-                key={`fav-${pick.n}`}
-                label={pick.trigger}
-                hotkey={pick.n <= 9 ? String(pick.n) : undefined}
-                plain
-                autoFocus={pick.n === 1 ? true : undefined}
-                onPress={() => choose(pick)}
-              >
-                {pick.trigger}
-                {descFor(pick) ? <Text dimColor> {descFor(pick)}</Text> : null}
-              </Button>
-            ))}
-          </Box>
-        ))}
-        <Box marginTop={1}>
-          <Text dimColor>↑↓ Enter or 1-9 to pick · Esc to close</Text>
-        </Box>
-      </Box>
-    )
-  })
-
   // Typeahead for `/fav <name>`: your favorites, as you type the name.
   on('prompt.autocomplete', async ($, e, next) => {
     const before = e.text.slice(0, e.cursor)
@@ -170,9 +108,4 @@ export const register: Register = on => {
 
     return { suggestions: [...mine, ...suggestions] }
   })
-}
-
-function oneLine(s: string, max = 60): string {
-  const flat = s.replace(/\s+/g, ' ').trim()
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
 }
