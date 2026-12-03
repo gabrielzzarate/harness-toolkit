@@ -209,7 +209,7 @@ function ItemDetails({ item, card, usage }: { item: CatalogItem; card: Dashboard
         </div>
       )}
       <Stats rows={[...(tracked ? usageRows(item, usage) : []), ...dateRows(item, card)]} />
-      <BodyToggle item={item} label="instructions" />
+      <BodyToggle item={item} label="Instructions" />
       <FilePath item={item} />
     </>
   );
@@ -234,7 +234,7 @@ function WorkflowDetails({ item }: { item: CatalogItem }) {
           </ol>
         )}
       </section>
-      <BodyToggle item={item} label="when to use it" />
+      <BodyToggle item={item} label="When to use it" />
       <FilePath item={item} />
     </>
   );
@@ -317,36 +317,49 @@ function When({ iso }: { iso: string }) {
   );
 }
 
-/** The item's markdown body, collapsed behind a toggle. */
+/**
+ * The item's instructions: the first paragraph (skipping headings), then
+ * "Show more" for the rest. A short body that is just that paragraph shows
+ * in full with no button.
+ */
 function BodyToggle({ item, label }: { item: CatalogItem; label: string }) {
-  const [shown, setShown] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const body = item.body.trim();
   if (!body) return null;
-  const lines = body.split('\n').length;
+  const { preview, hasMore } = firstParagraph(body);
 
   return (
-    <section className="item-modal-instructions">
-      <div className="item-modal-toggle">
-          <button
-            type="button"
-            className="section-action"
-            aria-expanded={shown}
-            aria-controls={shown ? 'item-modal-body' : undefined}
-            onClick={() => setShown(!shown)}
-          >
-            {shown ? `Hide ${label}` : `Show ${label}`}
-          </button>
-          <span className="muted item-modal-lines">
-            {lines} line{lines === 1 ? '' : 's'}
-          </span>
+    <section className="item-modal-instructions" aria-labelledby="item-modal-instructions-title">
+      <h3 id="item-modal-instructions-title" className="detail-section-title">
+        {label}
+      </h3>
+      <div id="item-modal-body" className={expanded ? 'item-modal-markdown' : 'item-modal-markdown is-preview'}>
+        <Markdown source={expanded ? body : preview} />
       </div>
-      {shown && (
-        <div id="item-modal-body" className="item-modal-markdown">
-          <Markdown source={item.body} />
-        </div>
+      {hasMore && (
+        <button
+          type="button"
+          className="item-modal-more"
+          aria-expanded={expanded}
+          aria-controls="item-modal-body"
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
       )}
     </section>
   );
+}
+
+/** Splits markdown into its first non-heading paragraph and whether anything else follows. */
+export function firstParagraph(body: string): { preview: string; hasMore: boolean } {
+  const blocks = body
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  const index = blocks.findIndex((block) => !/^#{1,6}\s/.test(block));
+  const preview = blocks[index === -1 ? 0 : index] ?? '';
+  return { preview, hasMore: blocks.length > 1 };
 }
 
 function ModalActions({ card, onClose }: { card: DashboardCard; onClose: () => void }) {
