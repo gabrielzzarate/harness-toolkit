@@ -115,10 +115,17 @@ export const register: Register = on => {
       if (said.startsWith('Type this')) $.ui.toast(said)
     }
 
+    // Each row stays one line: the description is cut to what the pane spares.
+    const cols = e.props.bodyColumns ?? 60
+    const descFor = (pick: Pick) => {
+      const room = cols - pick.trigger.length - (pick.n <= 9 ? 5 : 2)
+      return pick.description && room >= 12 ? oneLine(pick.description, room) : ''
+    }
+
     return (
       <Box flexDirection="column">
-        {favs.sections.map(section => (
-          <Box flexDirection="column" key={`section-${section.name}`}>
+        {favs.sections.map((section, i) => (
+          <Box flexDirection="column" key={`section-${section.name}`} marginTop={i > 0 ? 1 : 0}>
             <Text bold>{section.name}</Text>
             {section.picks.map(pick => (
               <Button
@@ -130,12 +137,14 @@ export const register: Register = on => {
                 onPress={() => choose(pick)}
               >
                 {pick.trigger}
-                {pick.description ? <Text dimColor> {oneLine(pick.description)}</Text> : null}
+                {descFor(pick) ? <Text dimColor> {descFor(pick)}</Text> : null}
               </Button>
             ))}
           </Box>
         ))}
-        <Text dimColor>↑↓ and Enter, or a number, to pick. Esc closes.</Text>
+        <Box marginTop={1}>
+          <Text dimColor>↑↓ Enter or 1-9 to pick · Esc to close</Text>
+        </Box>
       </Box>
     )
   })
