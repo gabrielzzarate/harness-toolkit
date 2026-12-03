@@ -6,7 +6,8 @@ A Claude Code mod that adds `/fav`, a quick-pick for the skills, commands and ag
 
 | You type | What happens |
 | --- | --- |
-| `/fav` | Lists your favorites, numbered, grouped by dashboard section. |
+| Type `/fav` | Your favorites appear as rows in the slash menu. Arrow to one and press Tab or Enter to put it in the prompt box. |
+| `/fav` + Enter | Prints your favorites as a numbered list, grouped by dashboard section. |
 | `/fav 3` or `/fav grill-me` | Puts `/grill-me ` in the prompt box, ready for arguments or Enter. |
 | `/fav 3 the login flow` | Runs the skill or command right away with those arguments. |
 | `/fav reviewer check my diff` | Agents go in the prompt box as `@agent-reviewer check my diff`; press Enter to send. |
