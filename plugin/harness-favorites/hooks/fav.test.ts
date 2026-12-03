@@ -70,7 +70,7 @@ test('state path follows harness-toolkit', () => {
   expect(statePath({ HOME: '/h', HARNESS_TOOLKIT_STATE: '/s.json' })).toBe('/s.json')
 })
 
-test('/fav lists favorites by section', async ($, on) => {
+test('/fav on its own prints the list', async ($, on) => {
   world(on, { [PATH]: STATE })
   const out = await raise($).command.run({ command: 'fav' })
   expect(out.text).toContain('Daily\n  1. /grill-me  Interview me about a plan')
@@ -127,4 +127,15 @@ test('typeahead suggests favorites after /fav', async ($, on) => {
   const text = '/fav de'
   const r = await raise($).prompt.autocomplete({ text, cursor: text.length, token: 'de', start: 5 })
   expect(r.suggestions.map(s => s.text)).toEqual(['deploy'])
+})
+
+test('typing /fav lists every favorite in the slash menu', async ($, on) => {
+  world(on, { [PATH]: STATE })
+  const r = await raise($).prompt.autocomplete({ text: '/fav', cursor: 4, token: '/fav', start: 0 })
+  expect(r.suggestions.map(s => s.text)).toEqual([
+    '/grill-me ',
+    '@agent-reviewer ',
+    '/mattpocock-skills:to-prd ',
+    '/deploy ',
+  ])
 })

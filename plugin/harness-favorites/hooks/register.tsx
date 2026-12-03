@@ -1,6 +1,15 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { findPick, formatList, parseFavorites, splitArgs, statePath, suggest, type Favorites } from './favorites'
+import {
+  findPick,
+  formatList,
+  parseFavorites,
+  splitArgs,
+  statePath,
+  suggest,
+  type Favorites,
+  type Pick,
+} from './favorites'
 
 const COMMAND = 'fav'
 
@@ -25,6 +34,14 @@ async function load($: EngineInterface): Promise<Favorites | string> {
   }
 }
 
+/** Puts a favorite's trigger in the prompt box; says what happened. */
+async function fill($: EngineInterface, pick: Pick, rest = ''): Promise<string> {
+  const draft = rest ? `${pick.trigger} ${rest}` : `${pick.trigger} `
+  const filled = await $.prompt.fill({ text: draft })
+  if (!filled.isFilled) return `Type this to use it: ${draft.trim()}`
+  return rest ? `${pick.trigger} is in the prompt box: press Enter to send it.` : `${pick.trigger} is in the prompt box.`
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -42,12 +59,15 @@ export const register: Register = on => {
     if (typeof favs === 'string') return { text: favs, isTextDisplayOnly: true }
 
     const { query, rest } = splitArgs(e.args ?? '')
+
+    // Bare `/fav` sent as is: the list. (Typing `/fav` shows the same
+    // favorites as rows in the slash menu, which is the quick way to pick.)
     if (!query) return { text: formatList(favs, COMMAND), isTextDisplayOnly: true }
 
     const pick = findPick(favs.picks, query)
     if (!pick) {
       return {
-        text: `No favorite matches "${query}". Run /${COMMAND} to see the list.`,
+        text: `No favorite matches "${query}". Run /${COMMAND} to pick from the list.`,
         isTextDisplayOnly: true,
       }
     }
@@ -64,20 +84,20 @@ export const register: Register = on => {
 
     // Otherwise put the trigger in the prompt box, ready for arguments or Enter.
     // (Agents always go here: an @-mention only works when you send it yourself.)
-    const draft = rest ? `${pick.trigger} ${rest}` : `${pick.trigger} `
-    const filled = await $.prompt.fill({ text: draft })
-    if (filled.isFilled) {
-      return {
-        text: rest ? `${pick.trigger} is in the prompt box: press Enter to send it.` : `${pick.trigger} is in the prompt box.`,
-        isTextDisplayOnly: true,
-      }
-    }
-    return { text: `Type this to use it: ${draft.trim()}`, isTextDisplayOnly: true }
+    return { text: await fill($, pick, rest), isTextDisplayOnly: true }
   }).catch(() => ({ text: `/${COMMAND} failed while reading your favorites.`, isTextDisplayOnly: true }))
 
   // Typeahead for `/fav <name>`: your favorites, as you type the name.
   on('prompt.autocomplete', async ($, e, next) => {
     const before = e.text.slice(0, e.cursor)
+    // `/fav` alone: every favorite, each row writing its own trigger.
+    if (/^\/(fav|favorites)$/.test(before)) {
+      const favs = await load($)
+      if (typeof favs === 'string') return next(e)
+      const mine = favs.picks.map(p => ({ text: `${p.trigger} `, label: p.trigger, description: p.description }))
+      const { suggestions } = await next(e)
+      return { suggestions: [...mine, ...suggestions] }
+    }
     if (!/^\/(fav|favorites)\s+\S+$/.test(before)) return next(e)
     const favs = await load($)
     if (typeof favs === 'string') return next(e)
