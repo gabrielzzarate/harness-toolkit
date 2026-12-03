@@ -163,6 +163,16 @@ To propose one to your team, open it and click **Download .md** (or **Copy markd
 
 Teammates then install it with `/plugin install companion@<marketplace-name>`.
 
+## The /fav mod
+
+`plugin/harness-favorites/` is a Claude Code mod that adds `/fav`: it lists the favorites you starred in the dashboard and puts the one you pick in the prompt box, or runs it right away when you add arguments (`/fav 3 the login flow`). It reads the same `state.json`, so stars from the CLI and the Mac app both show up. Install it at a Claude Code prompt with:
+
+```
+/plugin install harness-favorites --marketplace gabrielzzarate/harness-toolkit
+```
+
+See [its README](plugin/harness-favorites/README.md) for the details.
+
 ## Mac app (Claude artifact)
 
 harness-toolkit also runs as a Claude artifact you install as a Mac app, with its own window and Dock icon and no terminal or server.
@@ -189,4 +199,4 @@ npm run build      # dist/web (SPA) + dist/node (server)
 npm run build:artifact  # dist/artifact/harness-toolkit.html, the Mac app
 ```
 
-Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, `src/web` is the React SPA, and `src/artifact` is the Mac app's entry: it runs the same API and UI in one page, with Node's file APIs shimmed onto the Claude desktop app's (`src/artifact/shims`) and a polling file watcher. Test fixtures live in `test/fixtures`. `plugin/companion` is the Claude Code plugin above; it isn't part of the npm package.
+Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, `src/web` is the React SPA, and `src/artifact` is the Mac app's entry: it runs the same API and UI in one page, with Node's file APIs shimmed onto the Claude desktop app's (`src/artifact/shims`) and a polling file watcher. Test fixtures live in `test/fixtures`. `plugin/companion` and `plugin/harness-favorites` are the Claude Code plugins above; they aren't part of the npm package.
