@@ -131,6 +131,21 @@ To propose one to your team, open it and click **Download .md** (or **Copy markd
 
 Teammates then install it with `/plugin install companion@<marketplace-name>`.
 
+## Mac app (Claude artifact)
+
+harness-toolkit also runs as a Claude artifact you install as a Mac app, with its own window and Dock icon and no terminal or server.
+
+1. Open the [Harness Toolkit artifact](https://claude.ai/artifact/MwmLkgaxJdwz8ipJGkucA1) in the Claude desktop app and choose **Install as app**.
+2. Open it from the Dock or Launchpad, and press **Allow access** once. That lets it read `~/.claude` and save `~/.config/harness-toolkit/state.json`, the same state file the command-line version uses, so both share your favorites and settings.
+
+Differences from the command-line version:
+
+- It notices changes to `~/.claude` by checking every 3 seconds while its window is visible, instead of with file events, and rescans everything when the window gets focus.
+- `CLAUDE_CONFIG_DIR`, `HARNESS_TOOLKIT_STATE` and `XDG_CONFIG_HOME` aren't read: it always uses `~/.claude` and `~/.config/harness-toolkit/state.json`.
+- Full access is only offered for artifacts from your own Claude organization, and the app asks for it again after each new published version.
+
+To publish a new version, run `npm run build:artifact` and publish `dist/artifact/harness-toolkit.html` to the same artifact with the `desktop` capability (from Claude Code, ask Claude to publish it to that URL).
+
 ## Development
 
 ```sh
@@ -139,6 +154,7 @@ npm run dev        # API on :4318 (tsx watch) + Vite dev server with /api proxie
 npm test           # Vitest
 npm run typecheck
 npm run build      # dist/web (SPA) + dist/node (server)
+npm run build:artifact  # dist/artifact/harness-toolkit.html, the Mac app
 ```
 
-Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, and `src/web` is the React SPA. Test fixtures live in `test/fixtures`. `plugin/companion` is the Claude Code plugin above; it isn't part of the npm package.
+Layout: `src/core` holds the deep modules (no HTTP or UI), `src/server` is the Hono glue, `src/web` is the React SPA, and `src/artifact` is the Mac app's entry: it runs the same API and UI in one page, with Node's file APIs shimmed onto the Claude desktop app's (`src/artifact/shims`) and a polling file watcher. Test fixtures live in `test/fixtures`. `plugin/companion` is the Claude Code plugin above; it isn't part of the npm package.
