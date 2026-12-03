@@ -1,0 +1,14 @@
+{
+  "name": "harness-toolkit",
+  "description": "Claude Code plugins that go with harness-toolkit.",
+  "owner": {
+    "name": "Gabriel Zarate"
+  },
+  "plugins": [
+    {
+      "name": "harness-favorites",
+      "source": "./plugin/harness-favorites",
+      "description": "/fav: pick one of the favorites you starred in Harness Toolkit and run it, without leaving Claude Code."
+    }
+  ]
+}
