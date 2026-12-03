@@ -1,85 +1,71 @@
 import { useEffect, useState } from 'react';
-import type { Desktop, DesktopPermissionState } from './desktop.js';
+import type { Desktop } from './desktop.js';
 import { installView, type InstallState } from './install-view.js';
+import { setupView, type SetupCheck } from './setup-view.js';
 
 /**
- * What shows before the app can read your files: an install button outside
- * the installed app, and a one-time access request inside it. The desktop
- * app asks for full access because the toolkit reads ~/.claude and writes its
- * own state file without a file picker.
+ * What shows when the page can't reach its local server: why, the one-time
+ * setup steps when the server isn't registered, and an install button when
+ * Claude offers one.
  */
-export function InstallGate({ desktop }: { desktop: Desktop | null }) {
+export function SetupGate({ desktop, check, onRetry }: { desktop: Desktop | null; check: SetupCheck; onRetry: () => void }) {
+  const view = setupView(check);
+  return (
+    <GateCard title="Harness Toolkit">
+      <p>
+        Your skills, commands, agents and plugins in one place. A small local server reads <code>~/.claude</code> and
+        saves your favorites to <code>~/.config/harness-toolkit/state.json</code>, so the app needs no access to the rest
+        of this computer.
+      </p>
+      <p className="muted">{view.text}</p>
+      {view.showSteps && (
+        <ol className="muted">
+          <li>Quit the Claude desktop app (⌘Q).</li>
+          <li>
+            In a terminal, in your harness-toolkit folder, run <code>npm install</code>, then{' '}
+            <code>npm run install:desktop</code>.
+          </li>
+          <li>Open Claude again, then open this app. Allow Harness Toolkit when Claude asks.</li>
+        </ol>
+      )}
+      {view.canRetry && (
+        <button type="button" className="artifact-primary" onClick={onRetry}>
+          Check again
+        </button>
+      )}
+      <InstallButton desktop={desktop} />
+    </GateCard>
+  );
+}
+
+/** Install as app, or Open app once installed, where Claude offers either. */
+function InstallButton({ desktop }: { desktop: Desktop | null }) {
   const [state, setState] = useState<InstallState>();
-  const [error, setError] = useState<string>();
   const [note, setNote] = useState('');
   useEffect(() => {
-    desktop?.install.state().then(setState, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+    desktop?.install.state().then(setState, () => setState('unavailable'));
   }, [desktop]);
 
   const view = installView({
     hasRuntime: window.claude !== undefined,
     hasDesktop: desktop !== null,
     state,
-    error,
     canOpen: Boolean(desktop?.install.open),
   });
+  if (view.kind !== 'install' && view.kind !== 'open') return null;
   const act = async () => {
     if (!desktop) return;
     const result = view.kind === 'open' ? await desktop.install.open!() : await desktop.install.request();
     if (result === 'installed') setNote('Installed. Open Harness Toolkit from your Dock or Launchpad.');
     else if (result === 'failed' || result === 'unavailable') setNote('That did not work. Try Install as app from the artifact menu.');
   };
-
   return (
-    <GateCard title="Harness Toolkit">
-      <p>
-        Your skills, commands, agents and plugins in one place, read straight from <code>~/.claude</code>. It runs as
-        an app installed from Claude, so it can read those files.
-      </p>
-      {(view.kind === 'install' || view.kind === 'open') && (
-        <button type="button" className="artifact-primary" onClick={() => void act().catch(console.error)}>
-          {view.kind === 'open' ? 'Open app' : 'Install as app'}
-        </button>
-      )}
-      {view.kind === 'message' && <p className="muted">{view.text}</p>}
+    <>
+      <button type="button" className="artifact-primary artifact-secondary" onClick={() => void act().catch(console.error)}>
+        {view.kind === 'open' ? 'Open app' : 'Install as app'}
+      </button>
       {note && <p className="muted">{note}</p>}
-    </GateCard>
-  );
-}
-
-export function AccessGate({ desktop, initial, onGranted }: { desktop: Desktop; initial: DesktopPermissionState; onGranted: () => void }) {
-  const [state, setState] = useState(initial);
-  const ask = async () => {
-    const result = (await desktop.permissions.request(['full-access']))['full-access'] ?? 'unavailable';
-    if (result === 'granted') onGranted();
-    else setState(result);
-  };
-  return (
-    <GateCard title="Allow access to your Claude setup">
-      <p>
-        Harness Toolkit reads <code>~/.claude</code> (skills, commands, agents, plugins and prompt history) and saves
-        your favorites to <code>~/.config/harness-toolkit/state.json</code>, the same file the command-line version
-        uses. It never sends them anywhere.
-      </p>
-      {state === 'prompt' && (
-        <button type="button" className="artifact-primary" onClick={() => void ask().catch(console.error)}>
-          Allow access
-        </button>
-      )}
-      {state === 'denied' && (
-        <>
-          <p className="muted">Access was turned off. Turn it on in the app's permissions to continue.</p>
-          <button type="button" className="artifact-primary" onClick={() => void desktop.permissions.manage().then(ask)}>
-            Open permissions
-          </button>
-        </>
-      )}
-      {state === 'unavailable' && (
-        <p className="muted">
-          Full access isn't available for this app here. It's only offered for artifacts from your own organization.
-        </p>
-      )}
-    </GateCard>
+    </>
   );
 }
 
